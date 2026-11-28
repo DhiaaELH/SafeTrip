@@ -1,34 +1,58 @@
-// Map (OpenStreetMap data, dark CARTO tiles, Leaflet) shown in a WebView.
-// Works in Expo Go and needs no API key or billing account.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+// Map (OpenStreetMap) shown in a WebView with Leaflet.
+// - Map images come through our own server (no API key needed).
+// - Leaflet is bundled in the app (no download needed).
+// - Zoom buttons, re-center, and a full-screen mode.
+// - "picker" mode: the map reports its center so a pin in the middle can select a place.
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { colors } from '../lib/theme';
+import { Icon } from './ui';
+import { LEAFLET_CSS, LEAFLET_JS } from './leafletAssets';
+import { API_URL } from '../lib/config';
+import { colors, space } from '../lib/theme';
 
-const HTML = `<!doctype html><html><head>
+const safe = (s) => s.replace(/<\/(script|style)/gi, '<\\/$1');
+
+const buildHtml = (init) => `<!doctype html><html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>${safe(LEAFLET_CSS)}</style>
 <style>
-html,body,#m{margin:0;height:100%;background:#0d1320}
-.leaflet-control-attribution{font-size:9px;background:rgba(11,15,23,.7)!important;color:#888}
-.leaflet-control-attribution a{color:#aaa}
+html,body,#m{margin:0;height:100%;background:#1b2230}
+.leaflet-container{background:#1b2230}
+.leaflet-tile-pane{filter:invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%)}
+.leaflet-control-attribution{font-size:9px;background:rgba(11,15,23,.7)!important;color:#999}
+.leaflet-control-attribution a{color:#bbb}
 *{border-radius:0!important}
 </style></head><body><div id="m"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>${safe(LEAFLET_JS)}</script>
 <script>
-var map = L.map('m', { zoomControl: false }).setView([36.8065, 10.1815], 13);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-  maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO'
-}).addTo(map);
+var post = function (o) { window.ReactNativeWebView.postMessage(JSON.stringify(o)); };
+var init = ${JSON.stringify(init)};
+var map = L.map('m', { zoomControl: false, attributionControl: true })
+  .setView([init.lat, init.lng], init.zoom);
+L.tileLayer('${API_URL}/tiles/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
 function sq(color, size, ring) {
   return L.divIcon({ className: '', iconSize: [size, size], iconAnchor: [size/2, size/2],
     html: '<div style="width:'+size+'px;height:'+size+'px;background:'+color+';border:3px solid #fff;box-shadow:0 0 0 '+(ring||6)+'px '+color+'40"></div>' });
 }
-var routeL = null, trailL = null, me = null, dest = null, start = null, userMoved = false, lastFitKey = '';
+var routeL = null, trailL = null, me = null, dest = null, start = null, userMoved = false, lastFitKey = '', last = {};
 map.on('dragstart', function(){ userMoved = true; });
+map.on('moveend', function(){ var c = map.getCenter(); post({ type: 'center', lat: c.lat, lng: c.lng, zoom: map.getZoom() }); });
+function fit(d) {
+  var pts = [];
+  if (d.route) pts = pts.concat(d.route);
+  if (d.me) pts.push([d.me.lat, d.me.lng]);
+  if (d.start) pts.push([d.start.lat, d.start.lng]);
+  if (d.dest) pts.push([d.dest.lat, d.dest.lng]);
+  if (d.trail) pts = pts.concat(d.trail);
+  if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [48, 48], maxZoom: 16 });
+  else if (pts.length === 1) map.setView(pts[0], 15);
+}
 window.update = function(d) {
+  last = d;
   if (d.route) {
-    if (!routeL) routeL = L.polyline(d.route, { color: '#3B82F6', weight: 6, opacity: .85 }).addTo(map);
+    if (!routeL) routeL = L.polyline(d.route, { color: '#3B82F6', weight: 6, opacity: .9 }).addTo(map);
     else routeL.setLatLngs(d.route);
   } else if (routeL) { map.removeLayer(routeL); routeL = null; }
   if (d.trail && d.trail.length) {
@@ -36,70 +60,176 @@ window.update = function(d) {
     else trailL.setLatLngs(d.trail);
   }
   if (d.dest) {
-    if (!dest) dest = L.marker([d.dest.lat, d.dest.lng], { icon: sq('#F2F5FA', 14, 4) }).addTo(map);
+    if (!dest) dest = L.marker([d.dest.lat, d.dest.lng], { icon: sq('#EF4444', 16, 4) }).addTo(map);
     else dest.setLatLng([d.dest.lat, d.dest.lng]);
   } else if (dest) { map.removeLayer(dest); dest = null; }
   if (d.start) {
-    if (!start) start = L.marker([d.start.lat, d.start.lng], { icon: sq('#3B82F6', 12, 3) }).addTo(map);
+    if (!start) start = L.marker([d.start.lat, d.start.lng], { icon: sq('#3B82F6', 14, 4) }).addTo(map);
     else start.setLatLng([d.start.lat, d.start.lng]);
-  }
+  } else if (start) { map.removeLayer(start); start = null; }
   if (d.me) {
     if (me) map.removeLayer(me);
     me = L.marker([d.me.lat, d.me.lng], { icon: sq(d.me.color || '#22C55E', 18, 8), zIndexOffset: 1000 }).addTo(map);
   }
-  var fitKey = JSON.stringify([d.dest, d.route ? d.route.length : 0, !!d.me]);
-  if (d.follow && d.me && userMoved === false && lastFitKey === fitKey) {
-    map.panTo([d.me.lat, d.me.lng], { animate: true });
-  } else if (fitKey !== lastFitKey || d.refit) {
-    lastFitKey = fitKey; userMoved = false;
-    var pts = [];
-    if (d.route) pts = pts.concat(d.route);
-    if (d.me) pts.push([d.me.lat, d.me.lng]);
-    if (d.dest) pts.push([d.dest.lat, d.dest.lng]);
-    if (d.trail) pts = pts.concat(d.trail);
-    if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16 });
-    else if (pts.length === 1) map.setView(pts[0], 15);
-  }
+  if (d.picker) return;
+  var fitKey = JSON.stringify([d.dest, d.start, d.route ? d.route.length : 0, !!d.me]);
+  if (d.follow && d.me && !userMoved && lastFitKey === fitKey) map.panTo([d.me.lat, d.me.lng], { animate: true });
+  else if (fitKey !== lastFitKey) { lastFitKey = fitKey; userMoved = false; fit(d); }
 };
-window.recenter = function(){ userMoved = false; lastFitKey = ''; };
-window.ReactNativeWebView.postMessage('ready');
+window.zoomBy = function(dz){ map.setZoom(map.getZoom() + dz); };
+window.recenter = function(){ userMoved = false; fit(last); };
+window.goTo = function(lat, lng, z){ map.setView([lat, lng], z || Math.max(map.getZoom(), 16)); };
+setTimeout(function(){ map.invalidateSize(); }, 300);
+post({ type: 'ready' });
 </script></body></html>`;
 
-export default function MapView({ route, trail, me, dest, start, follow = false, style, refitKey }) {
-  const ref = useRef(null);
-  const [ready, setReady] = useState(false);
-  const payload = useMemo(
-    () => JSON.stringify({ route: route?.length ? route : null, trail, me, dest, start, follow }),
-    [route, trail, me, dest, start, follow],
-  );
-
-  useEffect(() => {
-    if (ready) ref.current?.injectJavaScript(`window.update(${payload}); true;`);
-  }, [payload, ready]);
-
-  useEffect(() => {
-    if (ready && refitKey) ref.current?.injectJavaScript(`window.recenter(); window.update(${payload}); true;`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refitKey]);
-
+function MapControls({ onZoom, onRecenter, onExpand, onClose, expanded, top = space.m }) {
   return (
-    <View style={[styles.wrap, style]}>
-      <WebView
-        ref={ref}
-        source={{ html: HTML, baseUrl: 'https://safetrip.app/' }}
-        originWhitelist={['*']}
-        onMessage={(e) => e.nativeEvent.data === 'ready' && setReady(true)}
-        style={{ flex: 1, backgroundColor: '#0d1320' }}
-        javaScriptEnabled
-        scrollEnabled={false}
-        overScrollMode="never"
-        setSupportMultipleWindows={false}
-        androidLayerType="hardware"
-      />
+    <View style={[styles.controls, { top }]} pointerEvents="box-none">
+      {onClose ? (
+        <Pressable style={styles.ctrl} onPress={onClose} accessibilityLabel="close" hitSlop={4}>
+          <Icon name="x" size={20} />
+        </Pressable>
+      ) : onExpand ? (
+        <Pressable style={styles.ctrl} onPress={onExpand} accessibilityLabel="fullscreen" hitSlop={4}>
+          <Icon name={expanded ? 'minimize-2' : 'maximize-2'} size={18} />
+        </Pressable>
+      ) : null}
+      <View style={styles.ctrlGroup}>
+        <Pressable style={[styles.ctrl, styles.ctrlInGroup]} onPress={() => onZoom(1)} accessibilityLabel="zoom in" hitSlop={2}>
+          <Icon name="plus" size={20} />
+        </Pressable>
+        <View style={styles.ctrlSep} />
+        <Pressable style={[styles.ctrl, styles.ctrlInGroup]} onPress={() => onZoom(-1)} accessibilityLabel="zoom out" hitSlop={2}>
+          <Icon name="minus" size={20} />
+        </Pressable>
+      </View>
+      {onRecenter ? (
+        <Pressable style={styles.ctrl} onPress={onRecenter} accessibilityLabel="recenter" hitSlop={4}>
+          <Icon name="crosshair" size={18} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
+const MapView = forwardRef(function MapView(
+  { route, trail, me, dest, start, follow = false, style, expandable = true, picker = false, initialCenter, onCenter, controls = true, controlsTop, onRecenter },
+  ref,
+) {
+  const web = useRef(null);
+  const [ready, setReady] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const insets = useSafeAreaInsets();
+
+  // Initial view: given center, else my position / start / destination, else Tunis.
+  const html = useMemo(() => {
+    const c = initialCenter || me || start || dest || { lat: 36.8065, lng: 10.1815 };
+    return buildHtml({ lat: c.lat, lng: c.lng, zoom: initialCenter || picker ? 16 : 13 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const payload = useMemo(
+    () => JSON.stringify({ route: route?.length ? route : null, trail, me, dest, start, follow, picker }),
+    [route, trail, me, dest, start, follow, picker],
+  );
+
+  useEffect(() => {
+    if (ready) web.current?.injectJavaScript(`window.update(${payload}); true;`);
+  }, [payload, ready]);
+
+  const js = (code) => web.current?.injectJavaScript(`${code}; true;`);
+  useImperativeHandle(ref, () => ({
+    goTo: (lat, lng, z) => js(`window.goTo(${Number(lat)}, ${Number(lng)}, ${z ? Number(z) : 0})`),
+  }));
+
+  const onMessage = (e) => {
+    let m;
+    try {
+      m = JSON.parse(e.nativeEvent.data);
+    } catch {
+      return;
+    }
+    if (m.type === 'ready') setReady(true);
+    else if (m.type === 'center' && onCenter) onCenter({ lat: m.lat, lng: m.lng, zoom: m.zoom });
+  };
+
+  return (
+    <View style={[styles.wrap, style]}>
+      <WebView
+        ref={web}
+        source={{ html, baseUrl: API_URL + '/' }}
+        originWhitelist={['*']}
+        onMessage={onMessage}
+        style={styles.web}
+        javaScriptEnabled
+        domStorageEnabled
+        nestedScrollEnabled
+        scrollEnabled={false}
+        overScrollMode="never"
+        setSupportMultipleWindows={false}
+        cacheEnabled
+      />
+      {controls && (
+        <MapControls
+          top={controlsTop}
+          onZoom={(dz) => js(`window.zoomBy(${dz})`)}
+          onRecenter={onRecenter || (() => js('window.recenter()'))}
+          onExpand={expandable && !picker ? () => setExpanded(true) : null}
+        />
+      )}
+      {expandable && !picker && (
+        <Modal visible={expanded} animationType="fade" onRequestClose={() => setExpanded(false)} statusBarTranslucent>
+          <View style={{ flex: 1, backgroundColor: colors.bg }}>
+            {expanded && (
+              <MapView
+                route={route}
+                trail={trail}
+                me={me}
+                dest={dest}
+                start={start}
+                follow={follow}
+                style={{ flex: 1 }}
+                expandable={false}
+                controlsTop={insets.top + space.m + 56}
+              />
+            )}
+            <FullscreenControls insetTop={insets.top} onClose={() => setExpanded(false)} />
+          </View>
+        </Modal>
+      )}
+    </View>
+  );
+});
+
+// In full screen the inner map has its own zoom buttons; we add a close button above them.
+function FullscreenControls({ insetTop, onClose }) {
+  return (
+    <View style={[styles.controls, { top: insetTop + space.m }]} pointerEvents="box-none">
+      <Pressable style={[styles.ctrl, styles.ctrlBig]} onPress={onClose} accessibilityLabel="close" hitSlop={4}>
+        <Icon name="minimize-2" size={20} />
+      </Pressable>
+    </View>
+  );
+}
+
+export default MapView;
+
 const styles = StyleSheet.create({
-  wrap: { overflow: 'hidden', backgroundColor: colors.surface },
+  wrap: { overflow: 'hidden', backgroundColor: '#1b2230' },
+  web: { flex: 1, backgroundColor: '#1b2230' },
+  controls: { position: 'absolute', right: space.m, gap: space.s, alignItems: 'flex-end' },
+  ctrlGroup: { backgroundColor: 'rgba(19,26,38,0.95)', borderWidth: 1, borderColor: colors.line },
+  ctrl: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(19,26,38,0.95)',
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  ctrlBig: { width: 48, height: 48 },
+  ctrlInGroup: { borderWidth: 0 },
+  ctrlSep: { height: 1, backgroundColor: colors.line },
 });

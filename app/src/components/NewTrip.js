@@ -11,6 +11,7 @@ import { useI18n } from '../lib/i18n';
 import { useTrip } from '../lib/tracking';
 import { colors, space } from '../lib/theme';
 import { useData } from '../lib/useData';
+import { openPicker } from '../lib/picker';
 
 const MODES = [
   { key: 'pied', icon: 'walk' },
@@ -26,6 +27,8 @@ export default function NewTrip({ favId }) {
 
   const [perm, setPerm] = useState('checking');
   const [start, setStart] = useState(null);
+  const [startManual, setStartManual] = useState(false); // start picked on the map
+  const startManualRef = useRef(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState(null);
   const [searching, setSearching] = useState(false);
@@ -42,16 +45,34 @@ export default function NewTrip({ favId }) {
   const [favSaved, setFavSaved] = useState(false);
   const searchTimer = useRef(null);
 
-  // Current position.
+  // Current position (default starting point).
   const locate = async () => {
     const p = await Location.requestForegroundPermissionsAsync();
     setPerm(p.status);
     if (p.status !== 'granted') return;
     const last = await Location.getLastKnownPositionAsync().catch(() => null);
-    if (last) setStart({ lat: last.coords.latitude, lng: last.coords.longitude });
+    if (last && !startManualRef.current) setStart({ lat: last.coords.latitude, lng: last.coords.longitude });
     const cur = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null);
-    if (cur) setStart({ lat: cur.coords.latitude, lng: cur.coords.longitude });
+    if (cur && !startManualRef.current) setStart({ lat: cur.coords.latitude, lng: cur.coords.longitude });
   };
+  const useMyPosition = () => {
+    startManualRef.current = false;
+    setStartManual(false);
+    locate();
+  };
+  const pickStart = () =>
+    openPicker({ kind: 'start', center: start }, (p) => {
+      startManualRef.current = true;
+      setStartManual(true);
+      setStart(p);
+    });
+  const pickDest = () =>
+    openPicker({ kind: 'dest', center: dest || start }, (p) => {
+      setDest(p);
+      setResults(null);
+      setQuery('');
+      setFavSaved(false);
+    });
   useEffect(() => {
     locate();
   }, []);
@@ -184,7 +205,13 @@ export default function NewTrip({ favId }) {
     >
       {/* From / To */}
       <Card padded={false}>
-        <ListItem icon="crosshair" title={t.myPosition} subtitle={start ? t.from : t.routeCalculating} right={!start ? <ActivityIndicator color={colors.blue} /> : null} />
+        <ListItem
+          icon={startManual ? 'map-pin' : 'crosshair'}
+          title={startManual ? start?.label || t.pinnedPlace : t.myPosition}
+          subtitle={t.from}
+          onPress={pickStart}
+          right={!start ? <ActivityIndicator color={colors.blue} /> : <Txt size="small" bold color={colors.blue}>{t.changeStart}</Txt>}
+        />
         <Divider />
         {dest ? (
           <ListItem
@@ -192,6 +219,7 @@ export default function NewTrip({ favId }) {
             iconColor={colors.green}
             title={dest.label}
             subtitle={t.to}
+            onPress={pickDest}
             right={
               <Pressable onPress={() => { setDest(null); setRoute(null); setFavSaved(false); }} hitSlop={12} accessibilityLabel={t.cancel}>
                 <Icon name="x" color={colors.textMuted} />
@@ -199,12 +227,21 @@ export default function NewTrip({ favId }) {
             }
           />
         ) : (
-          <View style={{ padding: space.m }}>
-            <Input value={query} onChangeText={onQuery} placeholder={t.searchPlace} icon="search" autoFocus={!favId} returnKeyType="search"
-              right={searching ? <ActivityIndicator color={colors.blue} /> : null} />
-          </View>
+          <>
+            <View style={{ padding: space.m, paddingBottom: 0 }}>
+              <Input value={query} onChangeText={onQuery} placeholder={t.searchPlace} icon="search" returnKeyType="search"
+                right={searching ? <ActivityIndicator color={colors.blue} /> : null} />
+            </View>
+            <ListItem icon="map" iconColor={colors.red} title={t.pickOnMap} onPress={pickDest} />
+          </>
         )}
       </Card>
+      {startManual && (
+        <Pressable onPress={useMyPosition} style={[styles.inline, { flexDirection: row }]} hitSlop={8}>
+          <Icon name="crosshair" size={16} color={colors.blue} />
+          <Txt size="small" bold color={colors.blue}>{t.useMyPosition}</Txt>
+        </Pressable>
+      )}
 
       {!dest && results && (
         <Card padded={false} style={{ marginTop: space.s }}>
@@ -235,16 +272,16 @@ export default function NewTrip({ favId }) {
         </Row>
       )}
 
-      {dest && start && (
+      {start && !results && (
         <View style={{ marginTop: space.l }}>
-          <MapView style={{ height: 200 }} route={route?.points} dest={dest} start={start} />
+          <MapView style={{ height: 240 }} route={route?.points} dest={dest} start={start} />
           {routing && (
             <View style={styles.mapOverlay}>
               <ActivityIndicator color={colors.blue} />
               <Txt size="small" color={colors.text}>{t.routeCalculating}</Txt>
             </View>
           )}
-          {!favSaved && (
+          {dest && !favSaved && (
             favName === null ? (
               <Pressable onPress={() => setFavName('')} style={[styles.inline, { flexDirection: row }]} hitSlop={8}>
                 <Icon name="star" size={16} color={colors.blue} />
@@ -381,7 +418,7 @@ const styles = StyleSheet.create({
   checkOn: { backgroundColor: colors.blue, borderColor: colors.blue },
   step: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   chip: { flexDirection: 'row', alignItems: 'center', gap: space.s, height: 40, paddingHorizontal: space.m, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-  mapOverlay: { position: 'absolute', left: 0, right: 0, top: 0, height: 200, alignItems: 'center', justifyContent: 'center', gap: space.s, backgroundColor: 'rgba(11,15,23,0.6)' },
+  mapOverlay: { position: 'absolute', left: 0, right: 0, top: 0, height: 240, alignItems: 'center', justifyContent: 'center', gap: space.s, backgroundColor: 'rgba(11,15,23,0.6)' },
   inline: { alignItems: 'center', gap: space.s, marginTop: space.m, minHeight: 32 },
 });
 

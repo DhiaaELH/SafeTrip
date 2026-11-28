@@ -8,7 +8,8 @@ import { colors, safetyColor, space } from '../../lib/theme';
 
 const ICONS = { index: 'home', trip: 'navigation', contacts: 'users', history: 'clock' };
 
-function TabBar({ state, navigation }) {
+// SDK 58 tab bar props: { state, descriptors, emitter, navigateToTab, insets }.
+function TabBar({ state, navigateToTab, emitter }) {
   const insets = useSafeAreaInsets();
   const { t, row } = useI18n();
   const { live } = useTrip();
@@ -25,8 +26,8 @@ function TabBar({ state, navigation }) {
             accessibilityState={{ selected: focused }}
             accessibilityLabel={labels[r.name]}
             onPress={() => {
-              const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true });
-              if (!focused && !e.defaultPrevented) navigation.navigate(r.name);
+              const e = emitter?.emit?.({ type: 'tabPress', target: r.key, canPreventDefault: true });
+              if (!focused && !e?.defaultPrevented) navigateToTab(r.key);
             }}
             style={styles.item}
           >

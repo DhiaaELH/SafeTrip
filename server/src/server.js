@@ -848,6 +848,65 @@ setInterval(tick, 5000);
 // Housekeeping: old notifications.
 setInterval(() => run('DELETE FROM notifications WHERE created_at < ?', now() - 30 * 86400e3), 3600e3).unref();
 
+// ---------- map tiles ----------
+// The app's map images come from OpenStreetMap through our server. This way the
+// phone needs no API key, and we follow OSM's tile policy: we identify ourselves,
+// keep a copy of each tile for 7 days, and use at most 2 connections at once.
+const fs = require('node:fs');
+const path = require('node:path');
+const TILE_DIR = path.join(process.env.DATA_DIR || path.join(__dirname, '..', 'data'), 'tiles');
+const TILE_MAX_AGE = 7 * 86400e3;
+let tileSlots = 2;
+const tileQueue = [];
+const takeSlot = () => (tileSlots > 0 ? (tileSlots--, Promise.resolve()) : new Promise((r) => tileQueue.push(r)));
+const giveSlot = () => (tileQueue.length ? tileQueue.shift()() : tileSlots++);
+const tileInflight = new Map();
+
+async function fetchTile(z, x, y, file) {
+  await takeSlot();
+  try {
+    const res = await fetch(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`, {
+      headers: { 'User-Agent': 'SafeTrip/1.0 (student project, tile proxy with cache)' },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) throw new Error('tile ' + res.status);
+    const buf = Buffer.from(await res.arrayBuffer());
+    await fs.promises.mkdir(path.dirname(file), { recursive: true });
+    await fs.promises.writeFile(file, buf);
+    return buf;
+  } finally {
+    giveSlot();
+  }
+}
+
+app.get(
+  '/tiles/:z/:x/:y.png',
+  wrap(async (req, res) => {
+    const z = Number(req.params.z);
+    const x = Number(req.params.x);
+    const y = Number(req.params.y);
+    if (![z, x, y].every(Number.isInteger) || z < 0 || z > 19 || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) fail(404, 'introuvable');
+    const file = path.join(TILE_DIR, String(z), String(x), `${y}.png`);
+    res.set('Cache-Control', 'public, max-age=604800');
+    res.type('png');
+    try {
+      const st = await fs.promises.stat(file);
+      if (now() - st.mtimeMs < TILE_MAX_AGE) return res.sendFile(file);
+    } catch {
+      // not cached yet
+    }
+    const key = `${z}/${x}/${y}`;
+    if (!tileInflight.has(key)) tileInflight.set(key, fetchTile(z, x, y, file).finally(() => tileInflight.delete(key)));
+    try {
+      res.send(await tileInflight.get(key));
+    } catch {
+      // Serve an old copy if we have one, otherwise fail.
+      if (fs.existsSync(file)) return res.sendFile(file);
+      res.status(502).end();
+    }
+  }),
+);
+
 // ---------- errors ----------
 app.use((req, res) => res.status(404).json({ error: 'introuvable' }));
 app.use((err, req, res, _next) => {

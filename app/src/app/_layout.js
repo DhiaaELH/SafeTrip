@@ -29,6 +29,7 @@ function RootStack() {
             <Stack.Screen name="trip/[id]" />
             <Stack.Screen name="follow/[id]" />
             <Stack.Screen name="contact/new" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="pick" options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="notifications" />
             <Stack.Screen name="settings" />
           </Stack.Protected>

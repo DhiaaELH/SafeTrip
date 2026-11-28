@@ -28,5 +28,8 @@
     "android": "expo start --android",
     "start:tunnel": "expo start --tunnel"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "leaflet": "^1.9.4"
+  }
 }

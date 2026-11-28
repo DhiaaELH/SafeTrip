@@ -34,6 +34,7 @@ function trackPage(token) {
           color:#fff; background:var(--blue); font-weight:700; font-size:16px; }
   a.btn.red { background:var(--red); }
   .foot { margin-top:24px; } .leaflet-control-attribution { font-size:10px; }
+  .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%); }
 </style>
 </head>
 <body>
@@ -48,9 +49,8 @@ function trackPage(token) {
 const TOKEN = ${JSON.stringify(safeToken)};
 const $ = (id) => document.getElementById(id);
 const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([36.8, 10.18], 12);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-  maxZoom: 19, subdomains: 'abcd',
-  attribution: '&copy; OpenStreetMap &copy; CARTO'
+L.tileLayer('/tiles/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '&copy; OpenStreetMap'
 }).addTo(map);
 const square = (color, size) => L.divIcon({ className: '', iconSize: [size, size],
   html: '<div style="width:' + size + 'px;height:' + size + 'px;background:' + color + ';border:3px solid #fff;box-shadow:0 0 0 6px ' + color + '33"></div>' });

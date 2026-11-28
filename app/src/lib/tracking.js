@@ -55,7 +55,13 @@ export function TripProvider({ children }) {
   const applyServerState = useCallback((s) => {
     setLive((prev) => {
       if (!prev) return prev;
-      const trip = { ...prev.trip, ...(s.safety ? { safety: s.safety } : {}), ...(s.eta ? { eta: s.eta } : {}) };
+      const trip = {
+        ...prev.trip,
+        ...(s.safety ? { safety: s.safety } : {}),
+        ...(s.eta ? { eta: s.eta } : {}),
+        ...(s.ping !== undefined ? { ping: s.ping } : {}),
+        ...(s.reassured_at !== undefined ? { reassured_at: s.reassured_at } : {}),
+      };
       return { ...prev, trip, anomaly: s.anomaly ?? null, alerts: s.alerts ?? prev.alerts };
     });
     if (s.anomaly && !checkOpenRef.current) openCheck();
@@ -197,7 +203,7 @@ export function TripProvider({ children }) {
             setLive(null);
             return;
           }
-          applyServerState({ safety: r.trip.safety, eta: r.trip.eta, anomaly: r.anomaly, alerts: r.alerts });
+          applyServerState({ safety: r.trip.safety, eta: r.trip.eta, anomaly: r.anomaly, alerts: r.alerts, ping: r.trip.ping, reassured_at: r.trip.reassured_at });
         } catch (e) {
           if (e.code === 'network') setOnline(false);
         }
@@ -253,6 +259,12 @@ export function TripProvider({ children }) {
         if (!l) return;
         await post(`/trips/${l.trip.id}/resolve`);
         await refresh();
+      },
+      reassure: async () => {
+        const l = liveRef.current;
+        if (!l) return;
+        await post(`/trips/${l.trip.id}/reassure`);
+        setLive((prev) => (prev ? { ...prev, trip: { ...prev.trip, reassured_at: Date.now() } } : prev));
       },
       extend: async (minutes) => {
         const l = liveRef.current;

@@ -4,10 +4,9 @@
 
 const USER_AGENT = 'SafeTrip/1.0 (student project)';
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
-// FOSSGIS routing servers: separate profiles for walking, cycling and driving.
+// FOSSGIS routing servers: separate profiles for walking and driving.
 const ROUTERS = {
   foot: 'https://routing.openstreetmap.de/routed-foot',
-  bike: 'https://routing.openstreetmap.de/routed-bike',
   car: 'https://routing.openstreetmap.de/routed-car',
 };
 
@@ -76,10 +75,8 @@ async function reverse(lat, lng) {
   return out;
 }
 
-// Travel modes offered in the app. "transport" (bus, louage, metro) has no
-// open routing service, so we use the road route and add 25% time.
-const MODE_PROFILE = { pied: 'foot', velo: 'bike', voiture: 'car', transport: 'car' };
-const MODE_FACTOR = { pied: 1, velo: 1, voiture: 1, transport: 1.25 };
+// Travel modes offered in the app: on foot or by car.
+const MODE_PROFILE = { pied: 'foot', voiture: 'car' };
 
 async function route(from, to, mode) {
   const profile = MODE_PROFILE[mode] || 'foot';
@@ -103,7 +100,7 @@ async function route(from, to, mode) {
     };
     store(key, base, 3600e3);
   }
-  return { ...base, duration_s: base.duration_s * (MODE_FACTOR[mode] || 1) };
+  return base;
 }
 
 const round5 = (x) => Math.round(x * 1e5) / 1e5;

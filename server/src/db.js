@@ -123,6 +123,15 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_id, id);
 `);
 
+// Columns added after the first version (ignored if they already exist).
+for (const col of ['last_ping_at INTEGER', 'last_ping_from TEXT', 'last_reassure_at INTEGER']) {
+  try {
+    db.exec(`ALTER TABLE trips ADD COLUMN ${col}`);
+  } catch {
+    // already there
+  }
+}
+
 function tx(fn) {
   db.exec('BEGIN');
   try {

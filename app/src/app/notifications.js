@@ -17,6 +17,8 @@ const ICON = {
   eta_modifiee: ['clock', colors.orange],
   partage_expire: ['clock', colors.textMuted],
   trajet_termine: ['flag', colors.textMuted],
+  demande_nouvelles: ['message-circle', colors.blue],
+  rassure: ['message-circle', colors.green],
 };
 
 export default function NotificationsScreen() {

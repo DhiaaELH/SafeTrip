@@ -14,7 +14,7 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/trip'
 
 export default function Check() {
   const { t, errorText } = useI18n();
-  const { live, lastPos, respond, resolve, refresh, setCheckOpen } = useTrip();
+  const { live, respond, resolve, refresh, setCheckOpen } = useTrip();
   const [anomaly, setAnomaly] = useState(live?.anomaly || null);
   const [phase, setPhase] = useState('ask'); // ask | waiting | alerted | safe
   const [left, setLeft] = useState(60);
@@ -109,7 +109,6 @@ export default function Check() {
         </View>
         <AlertActions
           trip={tripRef.current}
-          pos={lastPos}
           onSafe={async () => {
             await resolve();
             close();

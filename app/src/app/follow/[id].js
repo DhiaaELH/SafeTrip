@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as SMS from 'expo-sms';
+import { post } from '../../lib/api';
 import MapView from '../../components/MapView';
 import { Badge, Button, Card, Empty, Header, Icon, Num, Row, Screen, Txt } from '../../components/ui';
 import { EMERGENCY_NUMBER } from '../../lib/config';
@@ -13,8 +13,15 @@ import { useData } from '../../lib/useData';
 export default function Follow() {
   const { id } = useLocalSearchParams();
   const { t, time, ago, row } = useI18n();
-  const { data, error, loading } = useData(`/trips/${id}/live`, { interval: 5000 });
+  const { data, error, loading, reload } = useData(`/trips/${id}/live`, { interval: 5000 });
   const [, setTick] = useState(0);
+  const [asked, setAsked] = useState(false);
+  const askOk = async () => {
+    await post(`/trips/${id}/ping`).catch(() => {});
+    setAsked(true);
+    setTimeout(() => setAsked(false), 3000);
+    reload();
+  };
   useEffect(() => {
     const timer = setInterval(() => setTick((x) => x + 1), 5000);
     return () => clearInterval(timer);
@@ -60,13 +67,13 @@ export default function Follow() {
       footer={
         <>
           {alerts.length > 0 && <Button title={t.call197} icon="phone" variant="danger" onPress={() => Linking.openURL(`tel:${EMERGENCY_NUMBER}`)} />}
-          {phone ? (
-            <Row gap={space.s}>
+          <Row gap={space.s}>
+            {phone ? (
               <Button title={t.callTraveler(name.split(' ')[0])} icon="phone" variant={alerts.length ? 'secondary' : 'primary'} style={{ flex: 1.4 }} onPress={() => Linking.openURL(`tel:${phone}`)} />
-              <Button title={t.askOk} icon="message-square" variant="secondary" style={{ flex: 1, paddingHorizontal: space.m }}
-                onPress={async () => (await SMS.isAvailableAsync()) && SMS.sendSMSAsync([phone], t.askOkSms)} />
-            </Row>
-          ) : null}
+            ) : null}
+            <Button title={asked ? t.askOkSent : t.askOk} icon={asked ? 'check' : 'message-circle'} variant={phone ? 'secondary' : 'primary'}
+              style={{ flex: 1, paddingHorizontal: space.m }} onPress={askOk} />
+          </Row>
         </>
       }
     >
@@ -100,6 +107,14 @@ export default function Follow() {
             )}
           </View>
         </View>
+        {trip.reassured_at && (!trip.ping || trip.reassured_at >= trip.ping.at) ? (
+          <Card accent={colors.green}>
+            <Row gap={space.s}>
+              <Icon name="message-circle" color={colors.green} />
+              <Txt bold color={colors.text} style={{ flex: 1 }}>{t.reassuredAgo(ago(trip.reassured_at))}</Txt>
+            </Row>
+          </Card>
+        ) : null}
         {alerts.map((a) => (
           <Card key={a.id} accent={colors.red}>
             <Txt bold color={colors.text}>{t.alertType[a.type]}</Txt>

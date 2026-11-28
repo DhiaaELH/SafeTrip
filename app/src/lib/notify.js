@@ -62,7 +62,10 @@ export function screenFor(n) {
     case 'invitation_reponse':
       return '/contacts';
     case 'alerte_envoyee':
+    case 'demande_nouvelles':
       return '/trip';
+    case 'rassure':
+      return `/follow/${d.trip_id}`;
     default:
       return '/notifications';
   }

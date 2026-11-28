@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { Button, ErrorBox, Header, Input, Screen, Txt } from '../../components/ui';
+import { Button, ErrorBox, Header, Input, Screen } from '../../components/ui';
 import { post } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
-import { colors, space } from '../../lib/theme';
+import { space } from '../../lib/theme';
 import { View } from 'react-native';
 
 export default function NewContact() {
@@ -18,7 +18,7 @@ export default function NewContact() {
     setError(null);
     setBusy(true);
     try {
-      await post('/contacts', { name: name.trim(), phone: phone.trim() || undefined, email: email.trim() || undefined });
+      await post('/contacts', { name: name.trim(), phone: phone.trim() || undefined, email: email.trim() });
       router.back();
     } catch (e) {
       setError(errorText(e.code));
@@ -30,11 +30,10 @@ export default function NewContact() {
   return (
     <Screen
       header={<Header title={t.addContact} back />}
-      footer={<Button title={t.save} icon="check" onPress={save} loading={busy} disabled={!name.trim() || (!phone.trim() && !email.trim())} />}
+      footer={<Button title={t.save} icon="check" onPress={save} loading={busy} disabled={!name.trim() || !email.trim()} />}
     >
       <View style={{ gap: space.l }}>
         <Input label={t.name} value={name} onChangeText={setName} autoFocus icon="user" placeholder="Sana" />
-        <Input label={t.phone} value={phone} onChangeText={setPhone} keyboardType="phone-pad" icon="phone" placeholder="+216 ..." />
         <Input
           label={t.email}
           value={email}
@@ -44,7 +43,7 @@ export default function NewContact() {
           icon="at-sign"
           hint={t.contactEmailHint}
         />
-        <Txt size="small" color={colors.textFaint}>{t.phoneOrEmail}</Txt>
+        <Input label={`${t.phone} (${t.optional})`} value={phone} onChangeText={setPhone} keyboardType="phone-pad" icon="phone" placeholder="+216 ..." hint={t.phoneOrEmail} />
         <ErrorBox text={error} />
       </View>
     </Screen>

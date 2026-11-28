@@ -15,7 +15,7 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/trip'
 
 export default function Sos() {
   const { t, errorText } = useI18n();
-  const { live, lastPos, sos, resolve } = useTrip();
+  const { live, sos, resolve } = useTrip();
   const [left, setLeft] = useState(CANCEL_SECONDS);
   const [phase, setPhase] = useState('countdown'); // countdown | sent
   const [error, setError] = useState(null);
@@ -67,8 +67,6 @@ export default function Sos() {
       </View>
       <AlertActions
         trip={tripRef.current}
-        pos={lastPos}
-        autoSms
         onSafe={async () => {
           await resolve().catch(() => {});
           close();

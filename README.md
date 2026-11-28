@@ -22,21 +22,21 @@ If the QR code doesn't connect, run `npx expo start --tunnel` instead.
 |---|---------|-------|
 | 1 | Account and login (email and password) | Login screen |
 | 2 | Trusted contacts, invitations, accept or decline | Contacts tab |
-| 3 | Create, start, follow and end a trip (destination, ETA, mode, safety margin) | Trip tab |
+| 3 | Create, start, follow and end a trip (destination, car or on foot, calculated or self-set duration, safety margin) | Trip tab |
 | 4 | Real-time GPS, position published every ~5 s | Trip tab (live map) |
-| 5 | Share the trip with a contact: in the app, or through a web link sent by SMS | Contacts → I follow, link `/t/...` |
+| 5 | Share the trip with a contact who accepted the invitation; "Are you OK?" / "All good" messages in the app | Contacts → I follow, companion view |
 | 6 | Route, distance, duration, ETA (OpenStreetMap) | Trip creation and live view |
 | 7 | Detection: detour > 300 m, stop > 5 min, delay > 10 min | `app/src/lib/detector.js` |
 | 8 | "Are you safe?" check with a 60 s countdown | `app/src/app/trip/check.js` |
-| 9 | Manual SOS (5 s to cancel); alert with last position and time | `app/src/app/trip/sos.js` |
-| 10 | Notifications (in the app, on the phone, by SMS) | `app/src/lib/notify.js` |
+| 9 | Manual SOS (5 s to cancel): an SOS message in SafeTrip with the last position and time | `app/src/app/trip/sos.js` |
+| 10 | Notifications inside the app and on the phone (no SMS) | `app/src/lib/notify.js` |
 | 11 | History, trip details, safety log, sharing stops at the end | History tab |
 
 Rules from the UML file: there is no tracking without consent, there is no alert without asking first, the traveller controls sharing, and the authorities are never called automatically. A manual button calls 197.
 
 ## Limits of the Expo Go version
 
-- Expo Go on Android cannot receive **push notifications** from a server. Instead, alerts appear in the contact's app while it is open, and by SMS with a link to a live web page.
+- Expo Go on Android cannot receive **push notifications** from a server. Instead, alerts appear in the contact's SafeTrip app while it is open (the app checks for news every 5 s). A contact needs a SafeTrip account to receive alerts.
 - Tracking works while the app is **open**. The screen stays awake during a trip. Tracking in the background needs a development build (EAS).
 - Test mode (Settings → Test mode) adds buttons that simulate a detour, a stop or a delay.
 

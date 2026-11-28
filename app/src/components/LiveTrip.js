@@ -1,19 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import * as SMS from 'expo-sms';
 import MapView from './MapView';
 import { Badge, Button, Card, ErrorBox, Header, Icon, Num, Row, Screen, Txt } from './ui';
-import { useAuth } from '../lib/auth';
 import { fmtDistance, remainingDistance } from '../lib/geo';
 import { useI18n } from '../lib/i18n';
 import { useTrip } from '../lib/tracking';
 import { colors, safetyColor, space } from '../lib/theme';
 
 export default function LiveTrip() {
-  const { t, time, row } = useI18n();
-  const { user } = useAuth();
-  const { live, lastPos, online, weakGps, demo, endTrip, extend, resolve, simulate } = useTrip();
+  const { t, time, row, ago } = useI18n();
+  const { live, lastPos, online, weakGps, demo, endTrip, extend, resolve, simulate, reassure } = useTrip();
+  const [reassured, setReassured] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
@@ -30,15 +28,16 @@ export default function LiveTrip() {
   const minutesLeft = Math.round((trip.eta - now) / 60e3);
   const remaining = pos ? remainingDistance(pos, trip.route, trip.dest) : trip.distance_m;
   const hasAlert = live.alerts?.length > 0;
-  const phones = trip.contacts.map((c) => c.phone).filter(Boolean);
+  const pingOpen = trip.ping && (!trip.reassured_at || trip.reassured_at < trip.ping.at);
 
   const statusText = trip.safety === 'ALERTE' ? t.statusAlert : trip.safety === 'VERIFICATION' ? t.statusChecking : t.statusSafe;
 
-  const shareLink = async () => {
-    const message = t.smsShare(user?.name || '', trip.share_url, time(trip.eta));
-    if (phones.length && (await SMS.isAvailableAsync())) await SMS.sendSMSAsync(phones, message);
-    else await Share.share({ message });
-  };
+  const sendReassure = () =>
+    run('reassure', async () => {
+      await reassure();
+      setReassured(true);
+      setTimeout(() => setReassured(false), 3000);
+    });
 
   const run = async (key, fn) => {
     setBusy(key);
@@ -107,6 +106,17 @@ export default function LiveTrip() {
           </Card>
         )}
 
+        {pingOpen && !hasAlert && (
+          <Card accent={colors.blue} style={{ gap: space.m }}>
+            <Row gap={space.s}>
+              <Icon name="message-circle" color={colors.blue} />
+              <Txt bold color={colors.text} style={{ flex: 1 }}>{t.pingFrom(trip.ping.from)}</Txt>
+              <Txt size="small">{ago(trip.ping.at)}</Txt>
+            </Row>
+            <Button title={t.imSafe} variant="safe" icon="check" loading={busy === 'reassure'} onPress={sendReassure} />
+          </Card>
+        )}
+
         <View style={[styles.grid, { flexDirection: row }]}>
           <View style={[styles.cell, { flex: 1.3 }]}>
             <Txt size="small">{t.eta}</Txt>
@@ -131,9 +141,9 @@ export default function LiveTrip() {
             </View>
           </Row>
           <Row gap={1} style={{ borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.line }}>
-            <Pressable style={styles.action} onPress={shareLink} accessibilityRole="button">
-              <Icon name="send" size={18} color={colors.blue} />
-              <Txt size="small" bold color={colors.text}>{t.shareLink}</Txt>
+            <Pressable style={[styles.action, { flex: 2 }]} onPress={sendReassure} accessibilityRole="button">
+              <Icon name={reassured ? 'check' : 'message-circle'} size={18} color={colors.green} />
+              <Txt size="small" bold color={colors.text} numberOfLines={2} style={{ flexShrink: 1 }}>{reassured ? t.reassureSent : t.reassure}</Txt>
             </Pressable>
             <Pressable style={styles.action} onPress={() => run('extend', () => extend(10))} accessibilityRole="button">
               <Icon name="clock" size={18} color={colors.blue} />

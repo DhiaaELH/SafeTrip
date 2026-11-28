@@ -14,9 +14,7 @@ import { useData } from '../lib/useData';
 
 const MODES = [
   { key: 'pied', icon: 'walk' },
-  { key: 'velo', icon: 'bike' },
   { key: 'voiture', icon: 'car' },
-  { key: 'transport', icon: 'bus' },
 ];
 const MARGINS = [0, 5, 10, 15];
 
@@ -34,6 +32,7 @@ export default function NewTrip({ favId }) {
   const [dest, setDest] = useState(null);
   const [mode, setMode] = useState('pied');
   const [margin, setMargin] = useState(5);
+  const [customMin, setCustomMin] = useState(null); // duration set by the user (minutes)
   const [selected, setSelected] = useState(null);
   const [route, setRoute] = useState(null);
   const [routing, setRouting] = useState(false);
@@ -131,7 +130,7 @@ export default function NewTrip({ favId }) {
     setError(null);
     setBusy(true);
     try {
-      await startTrip({ dest, start, mode, margin_min: margin, contact_ids: [...(selected || [])] });
+      await startTrip({ dest, start, mode, margin_min: margin, duration_min: customMin || undefined, contact_ids: [...(selected || [])] });
     } catch (e) {
       setError(errorText(e.code));
     } finally {
@@ -140,7 +139,10 @@ export default function NewTrip({ favId }) {
   };
 
   const list = contacts.data?.contacts || [];
-  const eta = route ? Date.now() + route.duration_s * 1000 + margin * 60e3 : null;
+  const autoMin = route ? Math.max(1, Math.round(route.duration_s / 60)) : null;
+  const durationS = customMin ? customMin * 60 : route?.duration_s;
+  const eta = route ? Date.now() + durationS * 1000 + margin * 60e3 : null;
+  const changeCustom = (delta) => setCustomMin((m) => Math.min(600, Math.max(1, (m || autoMin || 10) + delta)));
 
   if (perm === 'denied') {
     return (
@@ -165,7 +167,7 @@ export default function NewTrip({ favId }) {
                 </Num>
               </View>
               <Num size="small" style={{ textAlign: 'right' }}>
-                {fmtDistance(route.distance_m)} · {fmtDuration(route.duration_s)}
+                {fmtDistance(route.distance_m)} · {fmtDuration(durationS)}
               </Num>
             </Row>
           )}
@@ -276,6 +278,47 @@ export default function NewTrip({ favId }) {
         </View>
       </Section>
 
+      {route && (
+        <Section title={t.durationLabel}>
+          {customMin == null ? (
+            <Card>
+              <Row justify="space-between">
+                <Txt size="small" style={{ flex: 1 }}>{t.autoDuration(fmtDuration(route.duration_s))}</Txt>
+                <Pressable onPress={() => setCustomMin(autoMin)} hitSlop={12} accessibilityRole="button">
+                  <Txt size="small" bold color={colors.blue}>{t.editDuration}</Txt>
+                </Pressable>
+              </Row>
+              <Txt size="small" color={colors.textFaint} style={{ marginTop: space.s }}>{t.durationHint}</Txt>
+            </Card>
+          ) : (
+            <>
+              <Row gap={space.s}>
+                <Pressable style={styles.step} onPress={() => changeCustom(-5)} accessibilityRole="button" accessibilityLabel="-5 min">
+                  <Icon name="minus" color={colors.text} />
+                </Pressable>
+                <Input
+                  style={{ flex: 1 }}
+                  inputStyle={{ textAlign: 'center', fontWeight: '700' }}
+                  value={String(customMin)}
+                  onChangeText={(v) => {
+                    const n = parseInt(v.replace(/[^0-9]/g, ''), 10);
+                    setCustomMin(Number.isFinite(n) ? Math.min(600, Math.max(1, n)) : 1);
+                  }}
+                  keyboardType="number-pad"
+                  right={<Txt size="small">min</Txt>}
+                />
+                <Pressable style={styles.step} onPress={() => changeCustom(5)} accessibilityRole="button" accessibilityLabel="+5 min">
+                  <Icon name="plus" color={colors.text} />
+                </Pressable>
+              </Row>
+              <Pressable onPress={() => setCustomMin(null)} hitSlop={8} accessibilityRole="button">
+                <Txt size="small" bold color={colors.blue}>{t.resetDuration} ({fmtDuration(route.duration_s)})</Txt>
+              </Pressable>
+            </>
+          )}
+        </Section>
+      )}
+
       <Section title={t.margin}>
         <Row gap={space.s}>
           {MARGINS.map((m) => {
@@ -321,10 +364,9 @@ export default function NewTrip({ favId }) {
 }
 
 const styles = StyleSheet.create({
-  grid: { flexWrap: 'wrap', gap: space.s },
+  grid: { gap: space.s },
   mode: {
-    flexBasis: '47%',
-    flexGrow: 1,
+    flex: 1,
     minHeight: 88,
     alignItems: 'center',
     justifyContent: 'center',
@@ -337,6 +379,7 @@ const styles = StyleSheet.create({
   margin: { flex: 1, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   check: { width: 24, height: 24, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: colors.blue, borderColor: colors.blue },
+  step: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   chip: { flexDirection: 'row', alignItems: 'center', gap: space.s, height: 40, paddingHorizontal: space.m, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   mapOverlay: { position: 'absolute', left: 0, right: 0, top: 0, height: 200, alignItems: 'center', justifyContent: 'center', gap: space.s, backgroundColor: 'rgba(11,15,23,0.6)' },
   inline: { alignItems: 'center', gap: space.s, marginTop: space.m, minHeight: 32 },

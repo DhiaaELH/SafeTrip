@@ -151,6 +151,8 @@ function tripView(t) {
     share_until: t.share_until,
     share_active: !!t.share_active,
     share_url: `${PUBLIC_URL}/t/${t.share_token}`,
+    ping: t.last_ping_at ? { at: t.last_ping_at, from: t.last_ping_from } : null,
+    reassured_at: t.last_reassure_at || null,
     last:
       t.last_at != null
         ? { lat: t.last_lat, lng: t.last_lng, acc: t.last_acc, speed: t.last_speed, battery: t.last_battery, at: t.last_at }
@@ -359,8 +361,9 @@ app.post(
     const name = str(req.body.name, { max: 60, required: true });
     const phone = str(req.body.phone, { max: 30 });
     const email = normEmail(str(req.body.email, { max: 120 }));
-    if (!phone && !email) fail(400, 'telephone_ou_email');
-    if (email && !isEmail(email)) fail(400, 'email_invalide');
+    // Alerts are delivered inside SafeTrip, so the contact is identified by their account email.
+    if (!email) fail(400, 'email_requis');
+    if (!isEmail(email)) fail(400, 'email_invalide');
     if (email && email === req.user.email) fail(400, 'pas_soi_meme');
     if (email && get('SELECT 1 FROM contacts WHERE owner_id = ? AND email = ?', req.user.id, email)) fail(409, 'contact_existe');
     const linked = email ? get('SELECT id FROM users WHERE email = ?', email) : null;
@@ -500,6 +503,8 @@ app.post(
     const mode = str(req.body.mode, { max: 20 }) || 'pied';
     if (!geo.MODE_PROFILE[mode]) fail(400, 'mode_invalide');
     const marginMin = num(req.body.margin_min ?? 0, { min: 0, max: 120 });
+    // The traveller may set the trip duration themselves (minutes); otherwise we use the route's.
+    const customMin = num(req.body.duration_min, { required: false, min: 1, max: 600 });
     const contactIds = Array.isArray(req.body.contact_ids) ? req.body.contact_ids.map(Number).filter(Number.isInteger) : [];
     const own = contactIds.length
       ? all(`SELECT id FROM contacts WHERE owner_id = ? AND id IN (${contactIds.map(() => '?').join(',')})`, req.user.id, ...contactIds)
@@ -514,7 +519,8 @@ app.post(
       fail(502, 'service_carte_indisponible');
     }
     const t0 = now();
-    const eta = t0 + Math.round(r.duration_s * 1000) + marginMin * 60e3;
+    const durationS = customMin ? customMin * 60 : r.duration_s;
+    const eta = t0 + Math.round(durationS * 1000) + marginMin * 60e3;
     const shareUntil = eta + RULES.shareExtraMin * 60e3;
     const token = newToken(12);
     const id = tx(() => {
@@ -522,7 +528,7 @@ app.post(
         `INSERT INTO trips (user_id, dest_label, dest_lat, dest_lng, start_lat, start_lng, mode, route, distance_m, duration_s,
           eta, status, started_at, share_token, share_until, last_lat, last_lng, last_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EN_COURS', ?, ?, ?, ?, ?, ?)`,
-        req.user.id, destLabel, dLat, dLng, sLat, sLng, mode, JSON.stringify(r.points), r.distance_m, r.duration_s,
+        req.user.id, destLabel, dLat, dLng, sLat, sLng, mode, JSON.stringify(r.points), r.distance_m, durationS,
         eta, t0, token, shareUntil, sLat, sLng, t0,
       );
       const tid = Number(ins.lastInsertRowid);
@@ -613,7 +619,15 @@ app.post(
     );
     run('INSERT INTO positions (trip_id, lat, lng, acc, at) VALUES (?, ?, ?, ?, ?)', t.id, p.lat, p.lng, p.acc, p.at);
     const fresh = get('SELECT * FROM trips WHERE id = ?', t.id);
-    res.json({ ok: true, safety: fresh.safety, anomaly: openAnomaly(t.id), alerts: openAlerts(t.id), eta: fresh.eta });
+    res.json({
+      ok: true,
+      safety: fresh.safety,
+      anomaly: openAnomaly(t.id),
+      alerts: openAlerts(t.id),
+      eta: fresh.eta,
+      ping: fresh.last_ping_at ? { at: fresh.last_ping_at, from: fresh.last_ping_from } : null,
+      reassured_at: fresh.last_reassure_at || null,
+    });
   }),
 );
 
@@ -714,6 +728,31 @@ app.post(
     const reason = req.body.reason === 'ARRIVE' ? 'ARRIVE' : 'MANUEL';
     endTrip(t, reason);
     res.json({ ok: true, trip: tripView(get('SELECT * FROM trips WHERE id = ?', t.id)) });
+  }),
+);
+
+// A follower asks "Are you OK?" (in-app message to the traveller).
+app.post(
+  '/trips/:id/ping',
+  auth,
+  wrap((req, res) => {
+    const t = get('SELECT * FROM trips WHERE id = ?', Number(req.params.id));
+    if (!t || !canFollow(req.user.id, t.id) || t.status !== 'EN_COURS') fail(404, 'trajet_introuvable');
+    run('UPDATE trips SET last_ping_at = ?, last_ping_from = ? WHERE id = ?', now(), req.user.name, t.id);
+    notify([t.user_id], 'demande_nouvelles', { trip_id: t.id, from: req.user.name });
+    res.json({ ok: true });
+  }),
+);
+
+// The traveller answers "All good" (in-app message to every follower).
+app.post(
+  '/trips/:id/reassure',
+  auth,
+  wrap((req, res) => {
+    const t = ownTrip(req);
+    run('UPDATE trips SET last_reassure_at = ? WHERE id = ?', now(), t.id);
+    notify(followerIds(t.id), 'rassure', { trip_id: t.id, traveler: req.user.name });
+    res.json({ ok: true });
   }),
 );
 

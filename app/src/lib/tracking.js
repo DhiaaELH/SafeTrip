@@ -1,0 +1,278 @@
+// The active trip: GPS tracking, publishing the position, anomaly detection,
+// "Are you safe?" checks, SOS. Lives at the app root so it keeps running while
+// the user moves between screens.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Vibration } from 'react-native';
+import * as Location from 'expo-location';
+import * as Battery from 'expo-battery';
+import * as SecureStore from 'expo-secure-store';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { get, post } from './api';
+import { useAuth } from './auth';
+import { createDetector, DEFAULT_RULES } from './detector';
+import { navigate, showLocalNotification } from './notify';
+import { useI18n } from './i18n';
+
+const TripContext = createContext(null);
+const KEEP_AWAKE_TAG = 'safetrip-trip';
+
+export function TripProvider({ children }) {
+  const { user } = useAuth();
+  const { t } = useI18n();
+  const [live, setLive] = useState(null); // server liveView of my running trip
+  const [lastPos, setLastPos] = useState(null);
+  const [online, setOnline] = useState(true);
+  const [weakGps, setWeakGps] = useState(false);
+  const [demo, setDemoState] = useState(false);
+  const [lastEnded, setLastEnded] = useState(null);
+
+  const liveRef = useRef(null);
+  const posRef = useRef(null);
+  const detectorRef = useRef(null);
+  const busyRef = useRef(false); // an anomaly request is in flight
+  const checkOpenRef = useRef(false);
+  const batteryRef = useRef(null);
+  const lastSentRef = useRef(0);
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  useEffect(() => {
+    liveRef.current = live;
+  }, [live]);
+
+  useEffect(() => {
+    SecureStore.getItemAsync('demo').then((v) => setDemoState(v === '1')).catch(() => {});
+  }, []);
+  const setDemo = (v) => {
+    setDemoState(v);
+    SecureStore.setItemAsync('demo', v ? '1' : '0').catch(() => {});
+  };
+
+  const active = live?.trip?.status === 'EN_COURS' ? live : null;
+  const tripId = active?.trip.id;
+
+  // Merge the safety state the server sends back.
+  const applyServerState = useCallback((s) => {
+    setLive((prev) => {
+      if (!prev) return prev;
+      const trip = { ...prev.trip, ...(s.safety ? { safety: s.safety } : {}), ...(s.eta ? { eta: s.eta } : {}) };
+      return { ...prev, trip, anomaly: s.anomaly ?? null, alerts: s.alerts ?? prev.alerts };
+    });
+    if (s.anomaly && !checkOpenRef.current) openCheck();
+    if (!s.anomaly) Vibration.cancel();
+  }, []);
+
+  const openCheck = () => {
+    if (checkOpenRef.current) return;
+    checkOpenRef.current = true;
+    Vibration.vibrate([0, 600, 400, 600, 400, 600]);
+    navigate('/trip/check');
+  };
+
+  const refresh = useCallback(async () => {
+    try {
+      const r = await get('/trips/active');
+      setLive(r.trip ? r : null);
+      setOnline(true);
+      if (r.trip && r.anomaly) openCheck();
+      return r.trip ? r : null;
+    } catch (e) {
+      if (e.code === 'network') setOnline(false);
+      return liveRef.current;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user) refresh();
+    else setLive(null);
+  }, [user, refresh]);
+
+  const reportAnomaly = useCallback(
+    async (type, value) => {
+      const l = liveRef.current;
+      if (!l || busyRef.current || l.anomaly) return;
+      busyRef.current = true;
+      try {
+        const p = posRef.current;
+        const r = await post(`/trips/${l.trip.id}/anomaly`, { type, value, lat: p?.lat, lng: p?.lng });
+        setLive((prev) => (prev ? { ...prev, anomaly: r.anomaly, trip: { ...prev.trip, safety: 'VERIFICATION' } } : prev));
+        showLocalNotification(tRef.current.areYouSafe, tRef.current[`anomaly${type}`], { screen: '/trip/check' });
+        openCheck();
+      } catch {
+        // offline: we'll detect again on the next position
+      } finally {
+        busyRef.current = false;
+      }
+    },
+    [],
+  );
+
+  const endTrip = useCallback(async (reason = 'MANUEL') => {
+    const l = liveRef.current;
+    if (!l) return;
+    try {
+      const r = await post(`/trips/${l.trip.id}/end`, { reason });
+      setLastEnded({ ...l, trip: r.trip || l.trip });
+    } finally {
+      Vibration.cancel();
+      setLive(null);
+    }
+  }, []);
+
+  const handlePosition = useCallback(
+    async (loc) => {
+      const l = liveRef.current;
+      if (!l) return;
+      const p = {
+        lat: loc.coords.latitude,
+        lng: loc.coords.longitude,
+        acc: loc.coords.accuracy,
+        speed: loc.coords.speed,
+        at: loc.timestamp || Date.now(),
+      };
+      posRef.current = p;
+      setLastPos(p);
+      setWeakGps(p.acc != null && p.acc > 50);
+
+      const res = detectorRef.current?.check(p, l.trip);
+      if (res?.arrived) {
+        await endTrip('ARRIVE');
+        navigate('/trip/arrived', true);
+        return;
+      }
+      if (res?.anomaly) reportAnomaly(res.anomaly.type, res.anomaly.value);
+
+      if (Date.now() - lastSentRef.current < 4000) return;
+      lastSentRef.current = Date.now();
+      try {
+        const r = await post(`/trips/${l.trip.id}/position`, { ...p, battery: batteryRef.current });
+        setOnline(true);
+        applyServerState(r);
+      } catch (e) {
+        if (e.code === 'network') setOnline(false);
+        if (e.status === 409) refresh(); // trip ended elsewhere (e.g. sharing expired)
+      }
+    },
+    [applyServerState, endTrip, reportAnomaly, refresh],
+  );
+
+  // Start/stop GPS when a trip starts/ends.
+  useEffect(() => {
+    if (!tripId) return undefined;
+    let sub = null;
+    let cancelled = false;
+    detectorRef.current = createDetector({ ...DEFAULT_RULES, ...(liveRef.current?.rules || {}) });
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+    (async () => {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (perm.status !== 'granted' || cancelled) return;
+      sub = await Location.watchPositionAsync(
+        { accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 0 },
+        handlePosition,
+      );
+      if (cancelled) sub.remove();
+    })();
+    const readBattery = () =>
+      Battery.getBatteryLevelAsync()
+        .then((b) => {
+          batteryRef.current = b >= 0 ? b : null;
+        })
+        .catch(() => {});
+    readBattery();
+    const batteryTimer = setInterval(readBattery, 60e3);
+
+    // Every 5 s: re-check stop/delay even without new GPS fixes, and sync with the server.
+    const tick = setInterval(async () => {
+      const l = liveRef.current;
+      const p = posRef.current;
+      if (l && p && detectorRef.current) {
+        const res = detectorRef.current.check({ ...p, acc: Math.min(p.acc ?? 0, 50) }, l.trip);
+        if (res?.anomaly) reportAnomaly(res.anomaly.type, res.anomaly.value);
+      }
+      if (Date.now() - lastSentRef.current > 8000) {
+        try {
+          const r = await get(`/trips/${tripId}/live`);
+          setOnline(true);
+          if (r.trip?.status !== 'EN_COURS') {
+            setLive(null);
+            return;
+          }
+          applyServerState({ safety: r.trip.safety, eta: r.trip.eta, anomaly: r.anomaly, alerts: r.alerts });
+        } catch (e) {
+          if (e.code === 'network') setOnline(false);
+        }
+      }
+    }, 5000);
+
+    return () => {
+      cancelled = true;
+      sub?.remove();
+      clearInterval(tick);
+      clearInterval(batteryTimer);
+      deactivateKeepAwake(KEEP_AWAKE_TAG);
+    };
+  }, [tripId, handlePosition, applyServerState, reportAnomaly]);
+
+  const value = useMemo(
+    () => ({
+      live: active,
+      lastEnded,
+      lastPos,
+      online,
+      weakGps,
+      demo,
+      setDemo,
+      refresh,
+      startTrip: async (body) => {
+        const r = await post('/trips', body);
+        posRef.current = body.start ? { ...body.start, acc: null, at: Date.now() } : null;
+        setLive(r);
+        return r;
+      },
+      endTrip,
+      respond: async (answer) => {
+        const l = liveRef.current;
+        if (!l?.anomaly) return null;
+        Vibration.cancel();
+        const p = posRef.current;
+        const r = await post(`/anomalies/${l.anomaly.id}/respond`, { answer, lat: p?.lat, lng: p?.lng });
+        if (answer === 'EN_SECURITE') detectorRef.current?.snooze(l.anomaly.type);
+        await refresh();
+        return r;
+      },
+      sos: async () => {
+        const l = liveRef.current;
+        if (!l) return null;
+        const p = posRef.current;
+        const r = await post(`/trips/${l.trip.id}/sos`, { lat: p?.lat, lng: p?.lng });
+        await refresh();
+        return r.alert;
+      },
+      resolve: async () => {
+        const l = liveRef.current;
+        if (!l) return;
+        await post(`/trips/${l.trip.id}/resolve`);
+        await refresh();
+      },
+      extend: async (minutes) => {
+        const l = liveRef.current;
+        if (!l) return;
+        const r = await post(`/trips/${l.trip.id}/extend`, { minutes });
+        setLive((prev) => (prev ? { ...prev, trip: { ...prev.trip, eta: r.eta } } : prev));
+        detectorRef.current?.snooze('RETARD');
+      },
+      simulate: (type) => {
+        const values = { DETOUR: 420, ARRET: 5, RETARD: 12 };
+        reportAnomaly(type, values[type]);
+      },
+      setCheckOpen: (v) => {
+        checkOpenRef.current = v;
+      },
+    }),
+    [active, lastEnded, lastPos, online, weakGps, demo, refresh, endTrip, reportAnomaly],
+  );
+
+  return <TripContext.Provider value={value}>{children}</TripContext.Provider>;
+}
+
+export const useTrip = () => useContext(TripContext);

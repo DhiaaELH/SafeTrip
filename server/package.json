@@ -1,0 +1,16 @@
+{
+  "name": "safetrip-server",
+  "version": "1.0.0",
+  "description": "SafeTrip backend (runs on the Oracle server)",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}

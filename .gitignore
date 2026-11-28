@@ -1,0 +1,10 @@
+node_modules/
+.expo/
+dist/
+web-build/
+server/data/
+*.db
+*.log
+.env
+.env.*
+.DS_Store

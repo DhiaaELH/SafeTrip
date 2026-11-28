@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "SafeTrip",
+    "slug": "safetrip",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "safetrip",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0B0F17",
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "tn.safetrip.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0F17",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "VIBRATE"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "SafeTrip utilise votre position pendant un trajet pour la partager avec vos proches de confiance."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#3B82F6"
+        }
+      ],
+      "expo-secure-store"
+    ]
+  }
+}

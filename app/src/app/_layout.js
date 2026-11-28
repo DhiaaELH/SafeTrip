@@ -6,7 +6,7 @@ import { I18nProvider } from '../lib/i18n';
 import { AuthProvider, useAuth } from '../lib/auth';
 import { NotificationsProvider } from '../lib/notify';
 import { TripProvider } from '../lib/tracking';
-import { colors } from '../lib/theme';
+import { colors, isDark } from '../lib/theme';
 
 function RootStack() {
   const { user, ready } = useAuth();
@@ -47,7 +47,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <I18nProvider>
         <AuthProvider>
-          <StatusBar style="light" />
+          <StatusBar style={isDark ? 'light' : 'dark'} />
           <RootStack />
         </AuthProvider>
       </I18nProvider>

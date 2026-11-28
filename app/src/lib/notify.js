@@ -208,7 +208,7 @@ export function NotificationsProvider({ children }) {
           style={[styles.banner, { top: insets.top + space.s, flexDirection: row }, banner.urgent && styles.bannerUrgent]}
         >
           <View style={[styles.bannerBar, { backgroundColor: banner.urgent ? colors.white : colors.blue }]} />
-          <Text style={styles.bannerText} numberOfLines={2}>
+          <Text style={[styles.bannerText, banner.urgent && { color: colors.white }]} numberOfLines={2}>
             {banner.text}
           </Text>
         </Pressable>

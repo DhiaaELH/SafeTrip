@@ -5,6 +5,9 @@ import { useAuth } from '../lib/auth';
 import { LANGS, useI18n } from '../lib/i18n';
 import { colors, space } from '../lib/theme';
 
+// Mock accounts created on the server for testing (password for all: SafeTrip2026).
+const TEST_ACCOUNTS = ['amira', 'sana', 'yassine'];
+
 export default function Login() {
   const { t, lang, setLang, errorText } = useI18n();
   const { login, register } = useAuth();
@@ -115,13 +118,35 @@ export default function Login() {
           />
           <ErrorBox text={error} />
         </View>
+
+        {mode === 'login' && (
+          <View style={{ marginTop: space.xxl, gap: space.s }}>
+            <Txt size="small" bold color={colors.textMuted}>{t.testScenarios.toUpperCase()}</Txt>
+            <Row gap={space.s} wrap>
+              {TEST_ACCOUNTS.map((k) => (
+                <Pressable
+                  key={k}
+                  onPress={() => {
+                    setEmail(`${k}@safetrip.test`);
+                    setPassword('SafeTrip2026');
+                  }}
+                  style={styles.testChip}
+                  accessibilityRole="button"
+                >
+                  <Txt size="small" bold color={colors.text}>{k.charAt(0).toUpperCase() + k.slice(1)}</Txt>
+                </Pressable>
+              ))}
+            </Row>
+          </View>
+        )}
       </Screen>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  logo: { width: 64, height: 64, backgroundColor: colors.blueSoft, borderWidth: 1, borderColor: 'rgba(59,130,246,0.35)', alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 64, height: 64, backgroundColor: colors.blueSoft, borderWidth: 1, borderColor: colors.blue + '59', alignItems: 'center', justifyContent: 'center' },
   lang: { paddingHorizontal: space.m, height: 32, justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' },
+  testChip: { height: 40, paddingHorizontal: space.l, justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderStyle: 'dashed' },
   langOn: { borderColor: colors.line, backgroundColor: colors.surface },
 });

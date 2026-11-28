@@ -152,7 +152,7 @@ export default function Check() {
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', gap: space.m },
   bigIcon: { width: 96, height: 96, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  reason: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.l, backgroundColor: colors.orangeSoft, borderWidth: 1, borderColor: 'rgba(245,158,11,0.4)', marginTop: space.l },
+  reason: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.l, backgroundColor: colors.orangeSoft, borderWidth: 1, borderColor: colors.orange + '66', marginTop: space.l },
   counter: { marginTop: space.xxl, alignItems: 'center', padding: space.xl, borderWidth: 2, borderColor: colors.line, backgroundColor: colors.surface },
   track: { alignSelf: 'stretch', height: 8, backgroundColor: colors.surface2, marginTop: space.l },
   bar: { height: 8 },

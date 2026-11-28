@@ -10,6 +10,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { get, post } from './api';
 import { useAuth } from './auth';
 import { createDetector, DEFAULT_RULES } from './detector';
+import { pointAlong } from './geo';
 import { navigate, showLocalNotification } from './notify';
 import { useI18n } from './i18n';
 
@@ -25,6 +26,9 @@ export function TripProvider({ children }) {
   const [weakGps, setWeakGps] = useState(false);
   const [demo, setDemoState] = useState(false);
   const [lastEnded, setLastEnded] = useState(null);
+  const [simulating, setSimulating] = useState(false); // test mode: fake movement along the route
+  const simRef = useRef(false);
+  const simProgress = useRef({ route: null, meters: 0 });
 
   const liveRef = useRef(null);
   const posRef = useRef(null);
@@ -61,8 +65,9 @@ export function TripProvider({ children }) {
         ...(s.eta ? { eta: s.eta } : {}),
         ...(s.ping !== undefined ? { ping: s.ping } : {}),
         ...(s.reassured_at !== undefined ? { reassured_at: s.reassured_at } : {}),
+        ...(s.route ? { route: s.route, distance_m: s.distance_m } : {}),
       };
-      return { ...prev, trip, anomaly: s.anomaly ?? null, alerts: s.alerts ?? prev.alerts };
+      return { ...prev, trip, anomaly: s.anomaly ?? null, alerts: s.alerts ?? prev.alerts, ...(s.trail ? { trail: s.trail } : {}) };
     });
     if (s.anomaly && !checkOpenRef.current) openCheck();
     if (!s.anomaly) Vibration.cancel();
@@ -139,6 +144,10 @@ export function TripProvider({ children }) {
       posRef.current = p;
       setLastPos(p);
       setWeakGps(p.acc != null && p.acc > 50);
+      // Draw the path travelled so far (only reasonably precise points).
+      if (p.acc == null || p.acc <= 50) {
+        setLive((prev) => (prev ? { ...prev, trail: [...(prev.trail || []), [p.lat, p.lng]].slice(-1000) } : prev));
+      }
 
       const res = detectorRef.current?.check(p, l.trip);
       if (res?.arrived) {
@@ -174,7 +183,7 @@ export function TripProvider({ children }) {
       if (perm.status !== 'granted' || cancelled) return;
       sub = await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 0 },
-        handlePosition,
+        (loc) => !simRef.current && handlePosition(loc),
       );
       if (cancelled) sub.remove();
     })();
@@ -203,7 +212,7 @@ export function TripProvider({ children }) {
             setLive(null);
             return;
           }
-          applyServerState({ safety: r.trip.safety, eta: r.trip.eta, anomaly: r.anomaly, alerts: r.alerts, ping: r.trip.ping, reassured_at: r.trip.reassured_at });
+          applyServerState({ safety: r.trip.safety, eta: r.trip.eta, anomaly: r.anomaly, alerts: r.alerts, ping: r.trip.ping, reassured_at: r.trip.reassured_at, trail: r.trail });
         } catch (e) {
           if (e.code === 'network') setOnline(false);
         }
@@ -218,6 +227,25 @@ export function TripProvider({ children }) {
       deactivateKeepAwake(KEEP_AWAKE_TAG);
     };
   }, [tripId, handlePosition, applyServerState, reportAnomaly]);
+
+  // Test mode: walk along the planned route by itself (30 m every 2 s).
+  useEffect(() => {
+    simRef.current = simulating;
+    if (!simulating || !tripId) return undefined;
+    const timer = setInterval(() => {
+      const route = liveRef.current?.trip.route;
+      if (!route || route.length < 2) return;
+      if (simProgress.current.route !== route) simProgress.current = { route, meters: 0 }; // new route: start over
+      simProgress.current.meters += 30;
+      const p = pointAlong(route, simProgress.current.meters);
+      handlePosition({ coords: { latitude: p.lat, longitude: p.lng, accuracy: 5, speed: 15 }, timestamp: Date.now() });
+      if (p.done) setSimulating(false);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [simulating, tripId, handlePosition]);
+  useEffect(() => {
+    if (!tripId) setSimulating(false);
+  }, [tripId]);
 
   const value = useMemo(
     () => ({
@@ -243,6 +271,12 @@ export function TripProvider({ children }) {
         const p = posRef.current;
         const r = await post(`/anomalies/${l.anomaly.id}/respond`, { answer, lat: p?.lat, lng: p?.lng });
         if (answer === 'EN_SECURITE') detectorRef.current?.snooze(l.anomaly.type);
+        // After a detour the traveller confirmed: plan a new route from where they are.
+        if (answer === 'EN_SECURITE' && l.anomaly.type === 'DETOUR' && p) {
+          post(`/trips/${l.trip.id}/reroute`, { lat: p.lat, lng: p.lng })
+            .then((rr) => applyServerState({ route: rr.route, distance_m: rr.distance_m, eta: rr.eta, anomaly: null }))
+            .catch(() => {});
+        }
         await refresh();
         return r;
       },
@@ -277,11 +311,13 @@ export function TripProvider({ children }) {
         const values = { DETOUR: 420, ARRET: 5, RETARD: 12 };
         reportAnomaly(type, values[type]);
       },
+      simulating,
+      setSimulating,
       setCheckOpen: (v) => {
         checkOpenRef.current = v;
       },
     }),
-    [active, lastEnded, lastPos, online, weakGps, demo, refresh, endTrip, reportAnomaly],
+    [active, lastEnded, lastPos, online, weakGps, demo, refresh, endTrip, reportAnomaly, simulating, applyServerState],
   );
 
   return <TripContext.Provider value={value}>{children}</TripContext.Provider>;

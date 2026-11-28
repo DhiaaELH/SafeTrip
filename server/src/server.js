@@ -731,6 +731,28 @@ app.post(
   }),
 );
 
+// New route from the current position (after a confirmed detour).
+app.post(
+  '/trips/:id/reroute',
+  auth,
+  wrap(async (req, res) => {
+    const t = ownTrip(req);
+    if (t.status !== 'EN_COURS') fail(409, 'trajet_non_actif');
+    let r;
+    try {
+      r = await geo.route([lat(req.body.lat), lng(req.body.lng)], [t.dest_lat, t.dest_lng], t.mode);
+    } catch {
+      fail(502, 'service_carte_indisponible');
+    }
+    // Keep the planned arrival unless the new route makes it impossible.
+    const eta = Math.max(t.eta, now() + Math.round(r.duration_s * 1000));
+    run('UPDATE trips SET route = ?, distance_m = ?, eta = ?, share_until = MAX(share_until, ?) WHERE id = ?',
+      JSON.stringify(r.points), r.distance_m, eta, eta + RULES.shareExtraMin * 60e3, t.id);
+    if (eta !== t.eta) notify(followerIds(t.id), 'eta_modifiee', { trip_id: t.id, traveler: req.user.name, eta });
+    res.json({ route: r.points, distance_m: r.distance_m, eta });
+  }),
+);
+
 // A follower asks "Are you OK?" (in-app message to the traveller).
 app.post(
   '/trips/:id/ping',
@@ -906,6 +928,9 @@ app.get(
     }
   }),
 );
+
+// ---------- test scenarios (mock users) ----------
+if (process.env.ENABLE_TEST_SCENARIOS === '1') require('./demo').register(app, { auth, wrap, fail, PORT });
 
 // ---------- errors ----------
 app.use((req, res) => res.status(404).json({ error: 'introuvable' }));

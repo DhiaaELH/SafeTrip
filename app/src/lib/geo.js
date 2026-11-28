@@ -59,3 +59,34 @@ export const fmtDuration = (s) => {
   const m = Math.round(s / 60);
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 };
+
+// Index of the route point closest to p.
+export function nearestIndex(p, route) {
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < (route?.length || 0); i++) {
+    const d = distance(p, { lat: route[i][0], lng: route[i][1] });
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  return best;
+}
+
+// Point at `meters` along the route (used by the movement simulator).
+export function pointAlong(route, meters) {
+  let left = meters;
+  for (let i = 0; i < route.length - 1; i++) {
+    const a = { lat: route[i][0], lng: route[i][1] };
+    const b = { lat: route[i + 1][0], lng: route[i + 1][1] };
+    const seg = distance(a, b);
+    if (left <= seg) {
+      const f = seg ? left / seg : 0;
+      return { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f, done: false };
+    }
+    left -= seg;
+  }
+  const last = route[route.length - 1];
+  return { lat: last[0], lng: last[1], done: true };
+}

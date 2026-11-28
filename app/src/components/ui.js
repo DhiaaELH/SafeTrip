@@ -113,7 +113,7 @@ const VARIANTS = {
   danger: { bg: colors.red, fg: colors.white },
   secondary: { bg: colors.surface2, fg: colors.text, border: colors.line },
   ghost: { bg: 'transparent', fg: colors.text, border: colors.line },
-  soft: { bg: colors.blueSoft, fg: colors.blue, border: 'rgba(59,130,246,0.25)' },
+  soft: { bg: colors.blueSoft, fg: colors.blue, border: colors.blue + '40' },
 };
 
 export function Button({ title, sub, onPress, variant = 'primary', icon, loading, disabled, big, style, iconRight }) {
@@ -370,5 +370,5 @@ const styles = StyleSheet.create({
   segmentOn: { backgroundColor: colors.blue },
   listItem: { minHeight: 64, paddingHorizontal: space.l, paddingVertical: space.m },
   listIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  errorBox: { padding: space.m, backgroundColor: colors.redSoft, borderWidth: 1, borderColor: 'rgba(239,68,68,0.4)' },
+  errorBox: { padding: space.m, backgroundColor: colors.redSoft, borderWidth: 1, borderColor: colors.red + '66' },
 });

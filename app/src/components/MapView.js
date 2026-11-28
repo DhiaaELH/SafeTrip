@@ -10,7 +10,9 @@ import { WebView } from 'react-native-webview';
 import { Icon } from './ui';
 import { LEAFLET_CSS, LEAFLET_JS } from './leafletAssets';
 import { API_URL } from '../lib/config';
-import { colors, space } from '../lib/theme';
+import { colors, isDark, space } from '../lib/theme';
+
+const MAP_BG = isDark ? '#1b2230' : '#e8edf2';
 
 const safe = (s) => s.replace(/<\/(script|style)/gi, '<\\/$1');
 
@@ -18,12 +20,18 @@ const buildHtml = (init) => `<!doctype html><html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>${safe(LEAFLET_CSS)}</style>
 <style>
-html,body,#m{margin:0;height:100%;background:#1b2230}
-.leaflet-container{background:#1b2230}
-.leaflet-tile-pane{filter:invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%)}
-.leaflet-control-attribution{font-size:9px;background:rgba(11,15,23,.7)!important;color:#999}
-.leaflet-control-attribution a{color:#bbb}
-*{border-radius:0!important}
+html,body,#m{margin:0;height:100%;background:${MAP_BG}}
+.leaflet-container{background:${MAP_BG}}
+${isDark ? '.leaflet-tile-pane{filter:invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%)}' : ''}
+.leaflet-control-attribution{font-size:9px;background:${isDark ? 'rgba(11,15,23,.7)' : 'rgba(255,255,255,.8)'}!important;color:#888;border-radius:0}
+.leaflet-control-attribution a{color:#888}
+/* Map pins: circles that pop in; live ones pulse. */
+.pin{position:relative}
+.pin .dot{position:absolute;inset:0;border-radius:50%;background:var(--c);border:3px solid #fff;
+  box-shadow:0 2px 8px rgba(0,0,0,.35);animation:pop .5s cubic-bezier(.34,1.56,.64,1) both}
+.pin .pulse{position:absolute;inset:0;border-radius:50%;background:var(--c);animation:pulse 1.8s ease-out infinite}
+@keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+@keyframes pulse{0%{transform:scale(1);opacity:.55}100%{transform:scale(3.2);opacity:0}}
 </style></head><body><div id="m"></div>
 <script>${safe(LEAFLET_JS)}</script>
 <script>
@@ -32,11 +40,13 @@ var init = ${JSON.stringify(init)};
 var map = L.map('m', { zoomControl: false, attributionControl: true })
   .setView([init.lat, init.lng], init.zoom);
 L.tileLayer('${API_URL}/tiles/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
-function sq(color, size, ring) {
+function pin(color, size, pulse) {
   return L.divIcon({ className: '', iconSize: [size, size], iconAnchor: [size/2, size/2],
-    html: '<div style="width:'+size+'px;height:'+size+'px;background:'+color+';border:3px solid #fff;box-shadow:0 0 0 '+(ring||6)+'px '+color+'40"></div>' });
+    html: '<div class="pin" style="--c:'+color+';width:'+size+'px;height:'+size+'px">'
+      + (pulse ? '<span class="pulse"></span>' : '') + '<span class="dot"></span></div>' });
 }
-var routeL = null, trailL = null, me = null, dest = null, start = null, userMoved = false, lastFitKey = '', last = {};
+var C = ${JSON.stringify({ blue: colors.blue, green: colors.green, red: colors.red })};
+var routeL = null, trailL = null, me = null, meColor = null, dest = null, start = null, userMoved = false, lastFitKey = '', last = {};
 map.on('dragstart', function(){ userMoved = true; });
 map.on('moveend', function(){ var c = map.getCenter(); post({ type: 'center', lat: c.lat, lng: c.lng, zoom: map.getZoom() }); });
 function fit(d) {
@@ -52,25 +62,29 @@ function fit(d) {
 window.update = function(d) {
   last = d;
   if (d.route) {
-    if (!routeL) routeL = L.polyline(d.route, { color: '#3B82F6', weight: 6, opacity: .9 }).addTo(map);
+    if (!routeL) routeL = L.polyline(d.route, { color: C.blue, weight: 6, opacity: .85 }).addTo(map);
     else routeL.setLatLngs(d.route);
   } else if (routeL) { map.removeLayer(routeL); routeL = null; }
   if (d.trail && d.trail.length) {
-    if (!trailL) trailL = L.polyline(d.trail, { color: '#22C55E', weight: 4 }).addTo(map);
+    if (!trailL) trailL = L.polyline(d.trail, { color: C.green, weight: 5 }).addTo(map);
     else trailL.setLatLngs(d.trail);
   }
   if (d.dest) {
-    if (!dest) dest = L.marker([d.dest.lat, d.dest.lng], { icon: sq('#EF4444', 16, 4) }).addTo(map);
+    if (!dest) dest = L.marker([d.dest.lat, d.dest.lng], { icon: pin(C.red, 20, true) }).addTo(map);
     else dest.setLatLng([d.dest.lat, d.dest.lng]);
   } else if (dest) { map.removeLayer(dest); dest = null; }
   if (d.start) {
-    if (!start) start = L.marker([d.start.lat, d.start.lng], { icon: sq('#3B82F6', 14, 4) }).addTo(map);
+    if (!start) start = L.marker([d.start.lat, d.start.lng], { icon: pin(C.blue, 16, false) }).addTo(map);
     else start.setLatLng([d.start.lat, d.start.lng]);
   } else if (start) { map.removeLayer(start); start = null; }
   if (d.me) {
-    if (me) map.removeLayer(me);
-    me = L.marker([d.me.lat, d.me.lng], { icon: sq(d.me.color || '#22C55E', 18, 8), zIndexOffset: 1000 }).addTo(map);
-  }
+    var mc = d.me.color || C.green;
+    if (!me) { me = L.marker([d.me.lat, d.me.lng], { icon: pin(mc, 22, true), zIndexOffset: 1000 }).addTo(map); meColor = mc; }
+    else {
+      me.setLatLng([d.me.lat, d.me.lng]);
+      if (mc !== meColor) { me.setIcon(pin(mc, 22, true)); meColor = mc; }
+    }
+  } else if (me) { map.removeLayer(me); me = null; }
   if (d.picker) return;
   var fitKey = JSON.stringify([d.dest, d.start, d.route ? d.route.length : 0, !!d.me]);
   if (d.follow && d.me && !userMoved && lastFitKey === fitKey) map.panTo([d.me.lat, d.me.lng], { animate: true });
@@ -216,16 +230,16 @@ function FullscreenControls({ insetTop, onClose }) {
 export default MapView;
 
 const styles = StyleSheet.create({
-  wrap: { overflow: 'hidden', backgroundColor: '#1b2230' },
-  web: { flex: 1, backgroundColor: '#1b2230' },
+  wrap: { overflow: 'hidden', backgroundColor: MAP_BG },
+  web: { flex: 1, backgroundColor: MAP_BG },
   controls: { position: 'absolute', right: space.m, gap: space.s, alignItems: 'flex-end' },
-  ctrlGroup: { backgroundColor: 'rgba(19,26,38,0.95)', borderWidth: 1, borderColor: colors.line },
+  ctrlGroup: { backgroundColor: colors.overlay, borderWidth: 1, borderColor: colors.line },
   ctrl: {
     width: 44,
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(19,26,38,0.95)',
+    backgroundColor: colors.overlay,
     borderWidth: 1,
     borderColor: colors.line,
   },

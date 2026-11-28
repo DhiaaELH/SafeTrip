@@ -3,14 +3,14 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import MapView from './MapView';
 import { Badge, Button, Card, ErrorBox, Header, Icon, Num, Row, Screen, Txt } from './ui';
-import { fmtDistance, remainingDistance } from '../lib/geo';
+import { fmtDistance, nearestIndex, remainingDistance } from '../lib/geo';
 import { useI18n } from '../lib/i18n';
 import { useTrip } from '../lib/tracking';
 import { colors, safetyColor, space } from '../lib/theme';
 
 export default function LiveTrip() {
   const { t, time, row, ago } = useI18n();
-  const { live, lastPos, online, weakGps, demo, endTrip, extend, resolve, simulate, reassure } = useTrip();
+  const { live, lastPos, online, weakGps, demo, endTrip, extend, resolve, simulate, reassure, simulating, setSimulating } = useTrip();
   const [reassured, setReassured] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(null);
@@ -27,6 +27,8 @@ export default function LiveTrip() {
   const pos = lastPos || trip.last;
   const minutesLeft = Math.round((trip.eta - now) / 60e3);
   const remaining = pos ? remainingDistance(pos, trip.route, trip.dest) : trip.distance_m;
+  // Show only the part of the planned route still ahead.
+  const routeAhead = pos && trip.route?.length > 1 ? trip.route.slice(nearestIndex(pos, trip.route)) : trip.route;
   const hasAlert = live.alerts?.length > 0;
   const pingOpen = trip.ping && (!trip.reassured_at || trip.reassured_at < trip.ping.at);
 
@@ -83,7 +85,7 @@ export default function LiveTrip() {
       <View>
         <MapView
           style={{ height: 280 }}
-          route={trip.route}
+          route={routeAhead}
           trail={live.trail}
           dest={trip.dest}
           me={pos ? { lat: pos.lat, lng: pos.lng, color } : null}
@@ -155,6 +157,12 @@ export default function LiveTrip() {
         {demo && (
           <Card style={{ gap: space.m, borderStyle: 'dashed' }}>
             <Txt size="small" bold color={colors.orange}>{t.demoTitle.toUpperCase()}</Txt>
+            <Button
+              title={simulating ? t.simStop : t.simMove}
+              icon={simulating ? 'pause' : 'play'}
+              variant={simulating ? 'secondary' : 'soft'}
+              onPress={() => setSimulating(!simulating)}
+            />
             <Row gap={space.s}>
               {['DETOUR', 'ARRET', 'RETARD'].map((k) => (
                 <Button key={k} title={t.anomalyShort[k]} variant="ghost" style={{ flex: 1, paddingHorizontal: space.s }} onPress={() => simulate(k)} />
@@ -176,7 +184,7 @@ export default function LiveTrip() {
 }
 
 const styles = StyleSheet.create({
-  mapBanner: { position: 'absolute', left: space.l, right: space.l, top: space.l, padding: space.m, backgroundColor: 'rgba(19,26,38,0.95)', borderWidth: 1, borderColor: colors.orange },
+  mapBanner: { position: 'absolute', left: space.l, right: space.l, top: space.l, padding: space.m, backgroundColor: colors.overlay, borderWidth: 1, borderColor: colors.orange },
   grid: { gap: 1, backgroundColor: colors.line, borderWidth: 1, borderColor: colors.line },
   cell: { backgroundColor: colors.surface, padding: space.l, gap: space.xs },
   action: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, backgroundColor: colors.surface },

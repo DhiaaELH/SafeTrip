@@ -418,7 +418,7 @@ const styles = StyleSheet.create({
   checkOn: { backgroundColor: colors.blue, borderColor: colors.blue },
   step: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   chip: { flexDirection: 'row', alignItems: 'center', gap: space.s, height: 40, paddingHorizontal: space.m, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-  mapOverlay: { position: 'absolute', left: 0, right: 0, top: 0, height: 240, alignItems: 'center', justifyContent: 'center', gap: space.s, backgroundColor: 'rgba(11,15,23,0.6)' },
+  mapOverlay: { position: 'absolute', left: 0, right: 0, top: 0, height: 240, alignItems: 'center', justifyContent: 'center', gap: space.s, backgroundColor: colors.overlay },
   inline: { alignItems: 'center', gap: space.s, marginTop: space.m, minHeight: 32 },
 });
 

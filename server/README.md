@@ -1,6 +1,6 @@
 # SafeTrip server
 
-The backend (Node.js + SQLite) runs on the project's Oracle Cloud server at `https://138-2-185-201.sslip.io`. The phone app connects to it automatically; you don't need to run it to use the app.
+The backend (Node.js + SQLite) runs on the project's Oracle Cloud server at `https://92-6-62-221.sslip.io`. The phone app connects to it automatically; you don't need to run it to use the app.
 
 ## Running the server
 

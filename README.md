@@ -2,7 +2,7 @@
 
 ## Guide: install and run the app on your phone
 
-No coding experience is needed. Follow the steps in order. The app runs on **Android**, and its server is already online, so you only set up the phone app.
+Follow the steps in order. The app runs on **Android**, and its server is already online, so you only set up the phone app.
 
 **On your phone**
 

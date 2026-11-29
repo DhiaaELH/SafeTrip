@@ -7,9 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Button, Icon, Row, Txt } from '../components/ui';
+import ShieldBadge from '../components/ShieldBadge';
 import { useAuth } from '../lib/auth';
 import { LANGS, useI18n } from '../lib/i18n';
-import { font, glow, makeStyles, radius, space, type } from '../lib/theme';
+import { font, makeStyles, radius, space, type } from '../lib/theme';
 
 const BACKGROUND = require('../../assets/images/login-background.jpg');
 // Mock accounts created on the server for testing (password for all: SafeTrip2026).
@@ -87,9 +88,7 @@ export default function Login() {
 
           {/* Logo + name + motto, centered like the reference */}
           <View style={styles.brand}>
-            <LinearGradient colors={['#B57BFF', '#6D3AF0']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.logo, glow('#9B5CFF', 0.9)]}>
-              <Icon name="shield" size={40} color={WHITE} />
-            </LinearGradient>
+            <ShieldBadge tier="login" size={150} mode="dark" />
             <Txt size="hero" bold color={WHITE} center style={{ marginTop: space.l }}>SafeTrip</Txt>
           </View>
 

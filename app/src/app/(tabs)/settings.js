@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { Alert, Pressable, Switch, View } from 'react-native';
 import * as Location from 'expo-location';
 import SecuritySettings from '../../components/SecuritySettings';
-import { Button, Card, Divider, ErrorBox, Header, IconTile, Input, Row, Screen, Section, Segmented, Txt } from '../../components/ui';
+import ShieldBadge from '../../components/ShieldBadge';
+import { useProtection } from '../../lib/protection';
+import { router } from 'expo-router';
+import { Button, Card, Divider, ErrorBox, Header, Icon, IconTile, Input, Row, Screen, Section, Segmented, Txt } from '../../components/ui';
 import { patch, post } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { API_URL } from '../../lib/config';
@@ -15,6 +18,7 @@ export default function Settings() {
   const { user, logout, updateUser } = useAuth();
   const { demo, setDemo, lastPos } = useTrip();
   const { pref: themePref, setPref: setThemePref } = useTheme();
+  const protection = useProtection();
   const styles = useStyles();
   const [scenarioMsg, setScenarioMsg] = useState(null);
   const [scenarioBusy, setScenarioBusy] = useState(null);
@@ -90,6 +94,17 @@ export default function Settings() {
       <Section title={t.appearance}>
         <Segmented value={themePref} onChange={setThemePref} options={THEMES.map((th) => ({ value: th.code, label: th.label }))} />
       </Section>
+
+      <Card onPress={() => router.push('/protection')} style={{ marginTop: space.xxl }}>
+        <Row>
+          <ShieldBadge tier={protection.tier} size={52} />
+          <View style={{ flex: 1 }}>
+            <Txt bold color={colors.text}>{t.protection.title}</Txt>
+            <Txt size="small">{t.protection.count(protection.score, protection.total)}</Txt>
+          </View>
+          <Icon name="chevron-right" color={colors.textFaint} />
+        </Row>
+      </Card>
 
       <SecuritySettings />
 

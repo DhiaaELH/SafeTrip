@@ -1,6 +1,29 @@
 // Texts for the emergency, prevention and trip-option features (merged into i18n.js).
 export const EXTRA = {
   fr: {
+    protection: {
+      title: 'Ma protection',
+      tiers: { basic: 'Bouclier de bois', better: 'Bouclier d’acier', max: 'Bouclier du soleil' },
+      tierSub: {
+        basic: 'Vos protections de base. Activez-en d’autres pour renforcer votre bouclier.',
+        better: 'Bonne protection. Encore quelques réglages pour le meilleur bouclier.',
+        max: 'Protection maximale : vous êtes prêt(e) pour les imprévus.',
+      },
+      count: (n, t) => `${n} protection${n > 1 ? 's' : ''} sur ${t}`,
+      toNext: (n, name) => `Encore ${n} pour obtenir le ${name.toLowerCase()}`,
+      setUp: 'Activer',
+      allDone: 'Tout est activé, bravo !',
+      items: {
+        contacts: { title: 'Un contact de confiance', sub: 'Au moins une personne qui a accepté de vous suivre.' },
+        medical: { title: 'Fiche médicale', sub: 'Groupe sanguin, allergies… pour les secours.' },
+        pin: { title: 'Code « Tout va bien »', sub: 'Personne d’autre ne peut annuler une alerte.' },
+        duress: { title: 'Code de contrainte', sub: 'Alerte silencieuse si on vous force.' },
+        shake: { title: 'Secouer pour SOS', sub: 'Lancez un SOS sans regarder l’écran.' },
+        tripSafety: { title: 'Sécurité des trajets', sub: 'Détection d’accident et enregistrement audio par défaut.' },
+        firstaid: { title: 'Premiers secours', sub: 'Réussissez au moins un quiz.' },
+        volunteer: { title: 'Secouriste bénévole', sub: 'Aidez les personnes autour de vous.' },
+      },
+    },
     emergency: 'Urgence',
     emergencySub: 'Les gestes et les numéros qui comptent, même sans internet.',
     emergencyNoLogin: 'Urgence (sans compte)',
@@ -250,6 +273,29 @@ export const EXTRA = {
   },
 
   ar: {
+    protection: {
+      title: 'حمايتي',
+      tiers: { basic: 'الدرع الخشبي', better: 'الدرع الفولاذي', max: 'درع الشمس' },
+      tierSub: {
+        basic: 'حمايتك الأساسية. فعّل المزيد لتقوية درعك.',
+        better: 'حماية جيدة. بعض الإعدادات الإضافية لأفضل درع.',
+        max: 'حماية قصوى: أنت مستعد للطوارئ.',
+      },
+      count: (n, t) => `${n} حماية من ${t}`,
+      toNext: (n, name) => `بقي ${n} للحصول على ${name}`,
+      setUp: 'تفعيل',
+      allDone: 'كل شيء مفعّل، أحسنت!',
+      items: {
+        contacts: { title: 'جهة اتصال موثوقة', sub: 'شخص واحد على الأقل قبل متابعتك.' },
+        medical: { title: 'البطاقة الطبية', sub: 'فصيلة الدم، الحساسية… لفرق الإسعاف.' },
+        pin: { title: 'رمز «كل شيء بخير»', sub: 'لا أحد غيرك يمكنه إلغاء التنبيه.' },
+        duress: { title: 'رمز الإكراه', sub: 'تنبيه صامت إذا أُجبرت.' },
+        shake: { title: 'هزّ الهاتف = SOS', sub: 'أطلق SOS دون النظر إلى الشاشة.' },
+        tripSafety: { title: 'أمان الرحلات', sub: 'كشف الحوادث والتسجيل الصوتي افتراضياً.' },
+        firstaid: { title: 'الإسعافات الأولية', sub: 'انجح في اختبار واحد على الأقل.' },
+        volunteer: { title: 'مسعف متطوع', sub: 'ساعد الأشخاص من حولك.' },
+      },
+    },
     emergency: 'طوارئ',
     emergencySub: 'الإسعافات والأرقام المهمة، حتى بدون إنترنت.',
     emergencyNoLogin: 'طوارئ (بدون حساب)',
@@ -499,6 +545,29 @@ export const EXTRA = {
   },
 
   en: {
+    protection: {
+      title: 'My protection',
+      tiers: { basic: 'Wooden shield', better: 'Steel shield', max: 'Sun shield' },
+      tierSub: {
+        basic: 'Your basic protection. Turn on more to strengthen your shield.',
+        better: 'Good protection. A few more settings for the best shield.',
+        max: 'Maximum protection: you are ready for the unexpected.',
+      },
+      count: (n, t) => `${n} of ${t} protections`,
+      toNext: (n, name) => `${n} more to get the ${name.toLowerCase()}`,
+      setUp: 'Set up',
+      allDone: 'Everything is on, well done!',
+      items: {
+        contacts: { title: 'A trusted contact', sub: 'At least one person who accepted to follow you.' },
+        medical: { title: 'Medical ID', sub: 'Blood type, allergies… for rescuers.' },
+        pin: { title: '"I’m OK" code', sub: 'Nobody else can cancel an alert.' },
+        duress: { title: 'Duress code', sub: 'Silent alert if someone forces you.' },
+        shake: { title: 'Shake for SOS', sub: 'Start an SOS without looking at the screen.' },
+        tripSafety: { title: 'Trip safety', sub: 'Crash detection and audio recording by default.' },
+        firstaid: { title: 'First aid', sub: 'Pass at least one quiz.' },
+        volunteer: { title: 'Volunteer first-aider', sub: 'Help people around you.' },
+      },
+    },
     emergency: 'Emergency',
     emergencySub: 'The actions and numbers that matter, even offline.',
     emergencyNoLogin: 'Emergency (no account)',

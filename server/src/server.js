@@ -118,6 +118,7 @@ const publicUser = (u) => ({
   name: u.name,
   phone: u.phone,
   pin_enabled: !!u.safe_pin_hash,
+  duress_enabled: !!u.duress_pin_hash,
   is_volunteer: !!u.is_volunteer,
 });
 

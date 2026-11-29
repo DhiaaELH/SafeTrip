@@ -40,7 +40,7 @@ function register(app, c) {
       const isPin = (p) => typeof p === 'string' && /^\d{4,8}$/.test(p);
       if (req.body.safe_pin === null) {
         run('UPDATE users SET safe_pin_hash = NULL, duress_pin_hash = NULL WHERE id = ?', req.user.id);
-        return res.json({ pin_enabled: false });
+        return res.json({ pin_enabled: false, duress_enabled: false });
       }
       if (!isPin(req.body.safe_pin)) fail(400, 'code_invalide');
       if (req.body.duress_pin != null && (!isPin(req.body.duress_pin) || req.body.duress_pin === req.body.safe_pin)) fail(400, 'code_contrainte_invalide');
@@ -50,7 +50,7 @@ function register(app, c) {
         req.body.duress_pin ? hashPassword(req.body.duress_pin) : null,
         req.user.id,
       );
-      res.json({ pin_enabled: true });
+      res.json({ pin_enabled: true, duress_enabled: !!req.body.duress_pin });
     }),
   );
 

@@ -41,7 +41,7 @@ export default function SecuritySettings() {
     setMsg(null);
     try {
       const r = await put('/me/pins', disable ? { safe_pin: null } : { safe_pin: pin, duress_pin: duress || null });
-      updateUser({ ...user, pin_enabled: r.pin_enabled });
+      updateUser({ ...user, pin_enabled: r.pin_enabled, duress_enabled: r.duress_enabled });
       setPin('');
       setDuress('');
       setPinOpen(false);

@@ -12,6 +12,8 @@ import { useNotifications } from '../../lib/notify';
 import { useTrip } from '../../lib/tracking';
 import { colors, glow, makeStyles, radius, safetyColor, space, tint } from '../../lib/theme';
 import { useData } from '../../lib/useData';
+import ShieldBadge from '../../components/ShieldBadge';
+import { useProtection } from '../../lib/protection';
 
 const FAV_ICONS = { home: 'home', work: 'briefcase', study: 'book-open', other: 'star' };
 
@@ -21,6 +23,7 @@ export default function Home() {
   const { user } = useAuth();
   const { unread } = useNotifications();
   const { live } = useTrip();
+  const protection = useProtection();
   const favs = useData('/favorites');
   const contacts = useData('/contacts');
   const following = useData('/following', { interval: 10000 });
@@ -36,9 +39,10 @@ export default function Home() {
     <Screen tabs>
       {/* Top bar */}
       <Row style={{ marginTop: space.s }} gap={space.s}>
-        <LinearGradient colors={[colors.violet, colors.violet2]} style={s.logo}>
-          <Icon name="shield" size={16} color={colors.white} />
-        </LinearGradient>
+        {/* Protection shield: wooden → steel → sun as the account sets up more safety features */}
+        <Pressable onPress={() => router.push('/protection')} accessibilityRole="button" accessibilityLabel={t.protection.title} hitSlop={6}>
+          <ShieldBadge tier={protection.tier} size={44} />
+        </Pressable>
         <Txt bold color={colors.text} style={{ flex: 1 }}>SafeTrip</Txt>
         <Pressable onPress={() => router.push('/urgence')} style={s.urgent} accessibilityRole="button" accessibilityLabel={t.emergency}>
           <Icon name="plus-square" size={16} color={colors.white} />

@@ -68,6 +68,9 @@ A personal safety app for trips, accidents and emergencies. You share your journ
 **Contacts and companion view**
 - Trusted contacts accept an invitation. They see your position, status and arrival time live, and can ask "Are you OK?" (you answer in one tap). During an alert they see the taxi plate photo, recordings and your medical info if you shared it.
 
+**My protection**
+- Your shield shows how protected your account is: wooden, then steel, then sun, as you set up trusted contacts, your medical ID, the "I'm OK" and duress PINs, shake-to-SOS, trip safety options, first-aid quizzes and volunteering. Tap the shield to see what is missing and turn it on.
+
 **History and app**
 - Trip history with checks and alerts, a shareable safety log, and a weekly safety summary.
 - Positions are kept while offline and sent later; the map around you can be downloaded for offline use.

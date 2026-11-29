@@ -8,6 +8,7 @@ import { colors, glow, makeStyles, radius, space } from '../lib/theme';
 
 // Mock accounts created on the server for testing (password for all: SafeTrip2026).
 const TEST_ACCOUNTS = ['amira', 'sana', 'yassine'];
+const LANG_SHORT = { fr: 'FR', ar: 'ع', en: 'EN' };
 
 export default function Login() {
   const styles = useStyles();
@@ -55,20 +56,25 @@ export default function Login() {
           </>
         }
       >
-        <Row justify="flex-end" gap={space.xs} style={{ marginBottom: space.l }}>
-          {LANGS.map((l) => (
-            <Pressable key={l.code} onPress={() => setLang(l.code)} style={[styles.lang, lang === l.code && styles.langOn]} hitSlop={4}>
-              <Txt size="small" bold color={lang === l.code ? colors.text : colors.textMuted}>
-                {l.label}
-              </Txt>
-            </Pressable>
-          ))}
+        {/* Brand line: logo + name + tagline, language switch on the side */}
+        <Row style={{ marginTop: space.s }} gap={space.m}>
+          <LinearGradient colors={[colors.violet, colors.violet2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.logo, glow(colors.violet, 0.8)]}>
+            <Icon name="shield" size={22} color={colors.white} />
+          </LinearGradient>
+          <Txt size="title" bold style={{ flex: 1 }}>SafeTrip</Txt>
+          <View style={styles.langGroup}>
+            {LANGS.map((l) => (
+              <Pressable key={l.code} onPress={() => setLang(l.code)} style={[styles.lang, lang === l.code && styles.langOn]} hitSlop={4} accessibilityLabel={l.label}>
+                <Txt size="small" bold color={lang === l.code ? colors.white : colors.textMuted}>
+                  {LANG_SHORT[l.code]}
+                </Txt>
+              </Pressable>
+            ))}
+          </View>
         </Row>
+        <Txt size="small" bold color={colors.violet} style={{ marginTop: space.xxl }}>{t.appTagline}</Txt>
 
-        <LinearGradient colors={[colors.violet, colors.violet2]} style={[styles.logo, glow(colors.violet)]}>
-          <Icon name="shield" size={30} color={colors.white} />
-        </LinearGradient>
-        <Txt size="hero" bold style={{ marginTop: space.xl }}>
+        <Txt size="hero" bold style={{ marginTop: space.s }}>
           {t.welcomeTitle}
         </Txt>
         <Txt style={{ marginTop: space.m }}>{t.welcomeSub}</Txt>
@@ -147,8 +153,9 @@ export default function Login() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  logo: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  lang: { paddingHorizontal: space.m, height: 32, borderRadius: radius.pill, justifyContent: 'center' },
+  logo: { width: 52, height: 52, borderRadius: 18, borderTopLeftRadius: radius.notch, alignItems: 'center', justifyContent: 'center' },
+  langGroup: { flexDirection: 'row', padding: 4, gap: 2, borderRadius: radius.pill, backgroundColor: colors.surface },
+  lang: { minWidth: 40, height: 32, paddingHorizontal: space.m, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  langOn: { backgroundColor: colors.violet },
   testChip: { height: 40, paddingHorizontal: space.l, borderRadius: radius.pill, justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderStyle: 'dashed' },
-  langOn: { backgroundColor: colors.surface },
 }));

@@ -49,7 +49,7 @@ export default function Home() {
       {/* Greeting */}
       <View style={{ marginTop: space.xxl }}>
         <Txt size="hero" color={colors.textMuted}>{t.hello},</Txt>
-        <Txt size="hero" bold numberOfLines={1}>{firstName} 👋</Txt>
+        <Txt size="hero" bold numberOfLines={1}>{firstName}</Txt>
       </View>
 
       {/* Hero card */}

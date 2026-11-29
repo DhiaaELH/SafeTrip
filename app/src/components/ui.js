@@ -1,5 +1,5 @@
 // Shared building blocks. Rounded, soft, with gradient accents (see lib/theme.js).
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
@@ -50,11 +50,18 @@ export function Row({ children, gap = space.m, align = 'center', justify, style,
   );
 }
 
-// Page background: a soft vertical gradient (bgTop → bg).
+// Page background: a soft vertical gradient (bgTop → bg) with a subtle line
+// pattern on top (assets/images/pattern-*.png, made from docs/pattern.jpg).
+const PATTERN = {
+  dark: require('../../assets/images/pattern-dark.png'),
+  light: require('../../assets/images/pattern-light.png'),
+};
+
 export function Backdrop({ children, style }) {
-  useTheme();
+  const { isDark } = useTheme();
   return (
     <LinearGradient colors={[colors.bgTop, colors.bg]} locations={[0, 0.45]} style={[{ flex: 1 }, style]}>
+      <Image source={isDark ? PATTERN.dark : PATTERN.light} style={StyleSheet.absoluteFill} resizeMode="cover" />
       {children}
     </LinearGradient>
   );

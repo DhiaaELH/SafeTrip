@@ -2,7 +2,10 @@
 // message in SafeTrip, a button to call the police, and "I'm safe now".
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
+import AlertRecorder from './AlertRecorder';
+import PinModal from './PinModal';
 import { Button, Card, Divider, Icon, Row, Txt } from './ui';
+import { useAuth } from '../lib/auth';
 import { EMERGENCY_NUMBER } from '../lib/config';
 import { useI18n } from '../lib/i18n';
 import { colors, space, useTheme } from '../lib/theme';
@@ -10,10 +13,28 @@ import { colors, space, useTheme } from '../lib/theme';
 export default function AlertActions({ trip, onSafe }) {
   useTheme();
   const { t } = useI18n();
+  const { user } = useAuth();
   const [busy, setBusy] = useState(false);
+  const [pinAsk, setPinAsk] = useState(false);
+  const [pinError, setPinError] = useState(null);
+
+  const safe = async (pin) => {
+    setBusy(true);
+    try {
+      await onSafe(pin);
+      setPinAsk(false);
+      setPinError(null);
+    } catch (e) {
+      setPinError(t.errors[e.code] || t.errors.generic);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <View style={{ gap: space.m }}>
+      {/* Audio / video recording if chosen for this trip */}
+      <AlertRecorder tripId={trip?.id} mode={trip?.options?.record} />
       {trip?.contacts?.length ? (
         <Card padded={false}>
           {trip.contacts.map((c, i) => {
@@ -40,16 +61,10 @@ export default function AlertActions({ trip, onSafe }) {
           icon="check-circle"
           variant="safe"
           loading={busy}
-          onPress={async () => {
-            setBusy(true);
-            try {
-              await onSafe();
-            } finally {
-              setBusy(false);
-            }
-          }}
+          onPress={() => (user?.pin_enabled ? setPinAsk(true) : safe())}
         />
       )}
+      <PinModal visible={pinAsk} error={pinError} onCancel={() => { setPinAsk(false); setPinError(null); }} onSubmit={safe} />
       <Txt size="small" center color={colors.textFaint}>{t.noAuthorities}</Txt>
     </View>
   );

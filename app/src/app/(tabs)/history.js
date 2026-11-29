@@ -16,16 +16,29 @@ export default function History() {
   const trips = data?.trips || [];
   const safe = trips.filter((x) => x.n_alerts === 0 && x.status !== 'EN_COURS').length;
   const shown = filter === 'all' ? trips : trips.filter((x) => x.n_alerts > 0 || x.n_anomalies > 0);
+  const week = trips.filter((x) => x.status !== 'EN_COURS' && Date.now() - x.started_at < 7 * 86400e3);
+  const weekSafePct = week.length ? Math.round((week.filter((x) => x.n_alerts === 0).length / week.length) * 100) : 0;
+  const weekChecks = Math.max(0, week.reduce((n, x) => n + x.n_anomalies - x.n_alerts, 0));
 
   return (
     <Screen tabs header={<Header title={t.tabHistory} />}>
-      <Card accent={colors.green}>
-        <Txt size="small" bold color={colors.green}>{t.historyTitle.toUpperCase()}</Txt>
+      {/* Weekly safety summary (a positive end-of-week moment) */}
+      <Card notch accent={colors.green}>
+        <Txt size="small" bold color={colors.green}>{t.weekTitle.toUpperCase()}</Txt>
         <Row style={{ marginTop: space.m }} align="flex-end" gap={space.s}>
-          <Num size="hero" bold>{trips.length}</Num>
-          <Txt size="small" style={{ marginBottom: 4 }}>{t.tripsCount(trips.length).replace(/^\d+\s*/, '')}</Txt>
+          <Num size="hero" bold>{week.length}</Num>
+          <Txt size="small" style={{ marginBottom: 4 }}>{t.weekTrips(week.length).replace(/^\d+\s*/, '')}</Txt>
         </Row>
-        <Txt size="small">{t.withoutAlert(safe)}</Txt>
+        {week.length > 0 && (
+          <>
+            <Txt size="small">{t.weekSafe(weekSafePct)}</Txt>
+            {weekChecks > 0 && <Txt size="small">{t.weekChecks(weekChecks)}</Txt>}
+            {weekSafePct === 100 && <Txt size="small" bold color={colors.green} style={{ marginTop: space.s }}>{t.weekNice}</Txt>}
+          </>
+        )}
+        <Txt size="small" color={colors.textFaint} style={{ marginTop: space.s }}>
+          {t.tripsCount(trips.length)} · {t.withoutAlert(safe)}
+        </Txt>
       </Card>
 
       <View style={{ marginTop: space.l }}>

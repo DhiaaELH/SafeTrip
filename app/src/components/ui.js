@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useI18n } from '../lib/i18n';
+import { usePrefs } from '../lib/prefs';
 import { colors, font, glow, makeStyles, radius, space, TAP, tint, type, useTheme } from '../lib/theme';
 
 export const Icon = ({ name, size = 20, color, style }) => {
@@ -17,18 +18,19 @@ export const Icon = ({ name, size = 20, color, style }) => {
 export function Txt({ size = 'body', bold, color, center, style, children, ...rest }) {
   const { align, rtl } = useI18n();
   useTheme();
+  const scale = usePrefs().prefs.textScale || 1;
   const defaultColor = size === 'small' ? colors.textMuted : size === 'body' ? colors.textBody : colors.text;
   return (
     <Text
       {...rest}
       style={[
         {
-          fontSize: type[size],
+          fontSize: Math.round(type[size] * scale),
           fontFamily: bold ? font.bold : font.regular,
           color: color || defaultColor,
           textAlign: center ? 'center' : align,
           writingDirection: rtl ? 'rtl' : 'ltr',
-          lineHeight: Math.round(type[size] * (size === 'hero' ? 1.2 : 1.45)),
+          lineHeight: Math.round(type[size] * scale * (size === 'hero' ? 1.2 : 1.45)),
         },
         style,
       ]}

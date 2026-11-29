@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Pressable, Switch, View } from 'react-native';
 import * as Location from 'expo-location';
+import SecuritySettings from '../../components/SecuritySettings';
 import { Button, Card, Divider, ErrorBox, Header, IconTile, Input, Row, Screen, Section, Segmented, Txt } from '../../components/ui';
 import { patch, post } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -89,6 +90,8 @@ export default function Settings() {
       <Section title={t.appearance}>
         <Segmented value={themePref} onChange={setThemePref} options={THEMES.map((th) => ({ value: th.code, label: th.label }))} />
       </Section>
+
+      <SecuritySettings />
 
       <Section title={t.demoMode}>
         <Card>

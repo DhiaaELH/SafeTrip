@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Button, Icon, Row, Txt } from '../components/ui';
 import { useAuth } from '../lib/auth';
@@ -139,6 +140,11 @@ export default function Login() {
             </View>
           )}
 
+          <Pressable onPress={() => router.push('/urgence')} style={styles.emergency} accessibilityRole="button">
+            <Icon name="plus-square" size={16} color={WHITE} />
+            <Txt size="small" bold color={WHITE}>{t.emergencyNoLogin}</Txt>
+          </Pressable>
+
           <Row gap={space.s} align="flex-start" justify="center" style={{ marginTop: space.xl, paddingHorizontal: space.l }}>
             <Icon name="shield" size={14} color={SOFT} style={{ marginTop: 2 }} />
             <Txt size="small" color={FAINT} style={{ flexShrink: 1 }}>{t.privacyNote}</Txt>
@@ -162,5 +168,6 @@ const useStyles = makeStyles(() => ({
   fieldInput: { flex: 1, color: WHITE, fontSize: type.body, fontFamily: font.regular, paddingVertical: space.m },
   error: { marginTop: space.m, padding: space.m, borderRadius: radius.m, backgroundColor: 'rgba(255,84,112,0.25)' },
   switch: { marginTop: space.l, minHeight: 32, justifyContent: 'center' },
+  emergency: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: space.s, marginTop: space.xl, height: 40, paddingHorizontal: space.l, borderRadius: radius.pill, backgroundColor: 'rgba(238,62,92,0.85)' },
   testChip: { height: 34, paddingHorizontal: space.l, borderRadius: radius.pill, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', borderStyle: 'dashed' },
 }));

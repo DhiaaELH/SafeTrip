@@ -66,6 +66,16 @@ export function screenFor(n) {
       return '/trip';
     case 'rassure':
       return `/follow/${d.trip_id}`;
+    case 'panne':
+    case 'batterie_faible':
+    case 'media_ajoute':
+      return `/follow/${d.trip_id}`;
+    case 'volontaire_alerte':
+      return `/urgence/benevole?lat=${d.lat}&lng=${d.lng}&distance=${d.distance_m}`;
+    case 'groupe_invitation':
+      return '/contacts?view=groups';
+    case 'groupe_arrive':
+      return `/group/${d.group_id}`;
     default:
       return '/notifications';
   }
@@ -139,7 +149,7 @@ export function NotificationsProvider({ children }) {
         const text = textFor(n);
         const screen = screenFor(n);
         showLocalNotification('SafeTrip', text, { screen });
-        const urgent = n.kind === 'alerte';
+        const urgent = n.kind === 'alerte' || n.kind === 'volontaire_alerte';
         setBanner({ text, screen, urgent, id: n.id });
         if (urgent) {
           Vibration.vibrate([0, 800, 300, 800, 300, 800]);

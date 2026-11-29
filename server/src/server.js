@@ -13,6 +13,7 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replac
 const RULES = {
   positionEverySec: 5,
   confirmTimeoutSec: 60,
+  accidentTimeoutSec: 30, // possible crash: shorter countdown
   detourM: 300,
   stopMin: 5,
   delayMin: 10,
@@ -20,6 +21,7 @@ const RULES = {
 };
 
 const app = express();
+const hooks = {}; // filled by features.js (e.g. volunteers)
 app.set('trust proxy', 'loopback');
 app.use(express.json({ limit: '200kb' }));
 
@@ -110,7 +112,25 @@ function auth(req, _res, next) {
   next();
 }
 
-const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, phone: u.phone });
+const publicUser = (u) => ({
+  id: u.id,
+  email: u.email,
+  name: u.name,
+  phone: u.phone,
+  pin_enabled: !!u.safe_pin_hash,
+  is_volunteer: !!u.is_volunteer,
+});
+
+// "I'm OK" can require a PIN. The duress PIN looks like a normal confirmation
+// to anyone watching, but silently alerts the trusted contacts.
+// Returns 'none' (no PIN set), 'ok', 'duress' or 'bad'.
+function checkPin(user, pin) {
+  if (!user.safe_pin_hash) return 'none';
+  const p = typeof pin === 'string' ? pin : '';
+  if (p && checkPassword(p, user.safe_pin_hash)) return 'ok';
+  if (p && user.duress_pin_hash && checkPassword(p, user.duress_pin_hash)) return 'duress';
+  return 'bad';
+}
 
 function notify(userIds, kind, data) {
   const t = now();
@@ -139,6 +159,9 @@ function tripView(t) {
     dest: { label: t.dest_label, lat: t.dest_lat, lng: t.dest_lng },
     start: t.start_lat != null ? { lat: t.start_lat, lng: t.start_lng } : null,
     mode: t.mode,
+    kind: t.kind || 'trajet',
+    group_id: t.group_id || null,
+    options: t.options ? JSON.parse(t.options) : {},
     route: t.route ? JSON.parse(t.route) : [],
     distance_m: t.distance_m,
     duration_s: t.duration_s,
@@ -163,7 +186,11 @@ function tripView(t) {
 
 const openAnomaly = (tripId) =>
   get(`SELECT * FROM anomalies WHERE trip_id = ? AND status = 'EN_ATTENTE' ORDER BY id DESC LIMIT 1`, tripId) || null;
-const openAlerts = (tripId) => all(`SELECT * FROM alerts WHERE trip_id = ? AND resolved_at IS NULL ORDER BY id`, tripId);
+const openAlerts = (tripId, { includeSilent = true } = {}) =>
+  all(
+    `SELECT * FROM alerts WHERE trip_id = ? AND resolved_at IS NULL ${includeSilent ? '' : "AND type != 'CONTRAINTE'"} ORDER BY id`,
+    tripId,
+  );
 
 function ownTrip(req) {
   const t = get('SELECT * FROM trips WHERE id = ? AND user_id = ?', Number(req.params.id), req.user.id);
@@ -187,20 +214,34 @@ function recentTrail(tripId, n = 300) {
 }
 
 // Live data for the traveller, a follower, or the public tracking page.
-function liveView(t) {
+// Medical ID shown to the contacts only during an alert, and only if the traveller allows it.
+function medicalFor(t) {
+  if (!openAlerts(t.id).length) return {};
+  const u = get('SELECT medical, share_medical FROM users WHERE id = ?', t.user_id);
+  return u?.share_medical && u.medical ? { medical: JSON.parse(u.medical) } : {};
+}
+
+function liveView(t, { forOwner = false } = {}) {
   const owner = get('SELECT id, name, phone FROM users WHERE id = ?', t.user_id);
+  const media = all(`SELECT id, kind, mime, created_at FROM media WHERE trip_id = ? ORDER BY id`, t.id);
+  const trip = tripView(t);
+  const duress = !forOwner && openAlerts(t.id).some((x) => x.type === 'CONTRAINTE');
+  if (duress) trip.safety = 'ALERTE';
   return {
-    trip: tripView(t),
+    trip,
     traveler: owner,
     trail: recentTrail(t.id),
     anomaly: openAnomaly(t.id),
-    alerts: openAlerts(t.id),
+    alerts: openAlerts(t.id, { includeSilent: !forOwner }),
+    media,
+    ...(duress ? { duress: true } : {}),
+    ...(!forOwner ? medicalFor(t) : {}),
     server_time: now(),
     rules: RULES,
   };
 }
 
-function createAlert(t, type, anomalyId, latV, lngV) {
+function createAlert(t, type, anomalyId, latV, lngV, { silent = false } = {}) {
   const useLat = latV ?? t.last_lat;
   const useLng = lngV ?? t.last_lng;
   const posAt = latV != null ? now() : t.last_at;
@@ -215,8 +256,8 @@ function createAlert(t, type, anomalyId, latV, lngV) {
     posAt,
     now(),
   );
-  run(`UPDATE trips SET safety = 'ALERTE' WHERE id = ?`, t.id);
-  const traveler = get('SELECT name, phone FROM users WHERE id = ?', t.user_id);
+  if (!silent) run(`UPDATE trips SET safety = 'ALERTE' WHERE id = ?`, t.id);
+  const traveler = get('SELECT name, phone, medical, share_medical FROM users WHERE id = ?', t.user_id);
   const data = {
     alert_id: Number(r.lastInsertRowid),
     trip_id: t.id,
@@ -227,14 +268,16 @@ function createAlert(t, type, anomalyId, latV, lngV) {
     lng: useLng,
     pos_at: posAt,
     share_url: `${PUBLIC_URL}/t/${t.share_token}`,
+    medical: traveler.share_medical && traveler.medical ? JSON.parse(traveler.medical) : null,
   };
   notify(followerIds(t.id), 'alerte', data);
-  notify([t.user_id], 'alerte_envoyee', data);
+  if (!silent) notify([t.user_id], 'alerte_envoyee', data);
+  hooks.onAlert?.(t, data);
   return data;
 }
 
 function refreshSafety(tripId) {
-  if (openAlerts(tripId).length) run(`UPDATE trips SET safety = 'ALERTE' WHERE id = ?`, tripId);
+  if (openAlerts(tripId, { includeSilent: false }).length) run(`UPDATE trips SET safety = 'ALERTE' WHERE id = ?`, tripId);
   else if (openAnomaly(tripId)) run(`UPDATE trips SET safety = 'VERIFICATION' WHERE id = ?`, tripId);
   else run(`UPDATE trips SET safety = 'OK' WHERE id = ?`, tripId);
 }
@@ -254,6 +297,14 @@ function endTrip(t, reason) {
     const traveler = get('SELECT name FROM users WHERE id = ?', t.user_id);
     const kind = reason === 'ARRIVE' ? 'arrive' : reason === 'EXPIRE' ? 'partage_expire' : 'trajet_termine';
     notify(followerIds(t.id), kind, { trip_id: t.id, traveler: traveler.name, dest: t.dest_label });
+    // Group trip: tell the other members when someone has arrived.
+    if (t.group_id && reason === 'ARRIVE') {
+      const g = get('SELECT * FROM groups WHERE id = ?', t.group_id);
+      if (g) {
+        const others = [g.owner_id, ...all(`SELECT user_id FROM group_members WHERE group_id = ? AND status = 'MEMBRE'`, g.id).map((m) => m.user_id)].filter((id) => id !== t.user_id);
+        notify(others, 'groupe_arrive', { group_id: g.id, group: g.name, traveler: traveler.name });
+      }
+    }
     if (reason === 'EXPIRE') notify([t.user_id], 'partage_expire', { trip_id: t.id, dest: t.dest_label });
   });
 }
@@ -472,8 +523,8 @@ app.get(
 
 app.get(
   '/geo/reverse',
-  auth,
   wrap(async (req, res) => {
+    limit('geo:' + req.ip, 300, 3600e3); // public (used by the emergency screens without an account)
     res.json(await geo.reverse(lat(req.query.lat), lng(req.query.lng)));
   }),
 );
@@ -484,7 +535,9 @@ app.post(
   wrap(async (req, res) => {
     const mode = str(req.body.mode, { max: 20 }) || 'pied';
     if (!geo.MODE_PROFILE[mode]) fail(400, 'mode_invalide');
-    const r = await geo.route([lat(req.body.from?.lat), lng(req.body.from?.lng)], [lat(req.body.to?.lat), lng(req.body.to?.lng)], mode);
+    const from = [lat(req.body.from?.lat), lng(req.body.from?.lng)];
+    const to = [lat(req.body.to?.lat), lng(req.body.to?.lng)];
+    const r = req.body.safe ? await geo.safeRoute(from, to, mode) : await geo.route(from, to, mode);
     res.json(r);
   }),
 );
@@ -495,11 +548,32 @@ app.post(
   auth,
   wrap(async (req, res) => {
     if (get(`SELECT 1 FROM trips WHERE user_id = ? AND status = 'EN_COURS'`, req.user.id)) fail(409, 'trajet_deja_en_cours');
-    const destLabel = str(req.body.dest?.label, { max: 200, required: true });
-    const dLat = lat(req.body.dest?.lat);
-    const dLng = lng(req.body.dest?.lng);
+    // kind: 'trajet' (to a destination), 'minuterie' (check-in timer, no destination), 'groupe' (trip inside a group)
+    const kind = ['trajet', 'minuterie', 'groupe'].includes(req.body.kind) ? req.body.kind : 'trajet';
     const sLat = lat(req.body.start?.lat);
     const sLng = lng(req.body.start?.lng);
+    const isTimer = kind === 'minuterie';
+    const destLabel = isTimer ? str(req.body.dest?.label, { max: 200 }) || 'Minuterie' : str(req.body.dest?.label, { max: 200, required: true });
+    const dLat = isTimer ? sLat : lat(req.body.dest?.lat);
+    const dLng = isTimer ? sLng : lng(req.body.dest?.lng);
+    const opts = req.body.options && typeof req.body.options === 'object' ? req.body.options : {};
+    const options = {
+      safeRoute: !!opts.safeRoute,
+      crash: !!opts.crash,
+      record: ['off', 'audio', 'video'].includes(opts.record) ? opts.record : 'off',
+      volunteers: !!opts.volunteers,
+      plate: !!opts.plate,
+    };
+    let groupId = null;
+    if (kind === 'groupe') {
+      groupId = num(req.body.group_id);
+      const okGroup = get(
+        `SELECT 1 FROM groups g WHERE g.id = ? AND g.closed_at IS NULL AND (g.owner_id = ? OR EXISTS
+           (SELECT 1 FROM group_members m WHERE m.group_id = g.id AND m.user_id = ? AND m.status = 'MEMBRE'))`,
+        groupId, req.user.id, req.user.id,
+      );
+      if (!okGroup) fail(403, 'groupe_introuvable');
+    }
     const mode = str(req.body.mode, { max: 20 }) || 'pied';
     if (!geo.MODE_PROFILE[mode]) fail(400, 'mode_invalide');
     const marginMin = num(req.body.margin_min ?? 0, { min: 0, max: 120 });
@@ -512,11 +586,16 @@ app.post(
     if (!own.length) fail(400, 'choisir_un_contact');
 
     let r;
-    try {
-      r = await geo.route([sLat, sLng], [dLat, dLng], mode);
-    } catch (e) {
-      if (e.status === 404) fail(422, 'itineraire_introuvable');
-      fail(502, 'service_carte_indisponible');
+    if (isTimer) {
+      if (!customMin) fail(400, 'duree_requise');
+      r = { points: [], distance_m: 0, duration_s: customMin * 60 };
+    } else {
+      try {
+        r = options.safeRoute ? await geo.safeRoute([sLat, sLng], [dLat, dLng], mode) : await geo.route([sLat, sLng], [dLat, dLng], mode);
+      } catch (e) {
+        if (e.status === 404) fail(422, 'itineraire_introuvable');
+        fail(502, 'service_carte_indisponible');
+      }
     }
     const t0 = now();
     const durationS = customMin ? customMin * 60 : r.duration_s;
@@ -526,10 +605,10 @@ app.post(
     const id = tx(() => {
       const ins = run(
         `INSERT INTO trips (user_id, dest_label, dest_lat, dest_lng, start_lat, start_lng, mode, route, distance_m, duration_s,
-          eta, status, started_at, share_token, share_until, last_lat, last_lng, last_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EN_COURS', ?, ?, ?, ?, ?, ?)`,
+          eta, status, started_at, share_token, share_until, last_lat, last_lng, last_at, kind, group_id, options)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EN_COURS', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         req.user.id, destLabel, dLat, dLng, sLat, sLng, mode, JSON.stringify(r.points), r.distance_m, durationS,
-        eta, t0, token, shareUntil, sLat, sLng, t0,
+        eta, t0, token, shareUntil, sLat, sLng, t0, kind, groupId, JSON.stringify(options),
       );
       const tid = Number(ins.lastInsertRowid);
       const stmt = db.prepare('INSERT INTO trip_contacts (trip_id, contact_id) VALUES (?, ?)');
@@ -539,7 +618,7 @@ app.post(
     });
     const t = get('SELECT * FROM trips WHERE id = ?', id);
     notify(followerIds(id), 'trajet_demarre', { trip_id: id, traveler: req.user.name, dest: destLabel, eta });
-    res.status(201).json(liveView(t));
+    res.status(201).json(liveView(t, { forOwner: true }));
   }),
 );
 
@@ -562,7 +641,7 @@ app.get('/trips', auth, (req, res) => {
 
 app.get('/trips/active', auth, (req, res) => {
   const t = get(`SELECT * FROM trips WHERE user_id = ? AND status = 'EN_COURS' ORDER BY id DESC LIMIT 1`, req.user.id);
-  res.json(t ? liveView(t) : { trip: null });
+  res.json(t ? liveView(t, { forOwner: true }) : { trip: null });
 });
 
 // Full detail of one of my trips (history).
@@ -577,7 +656,8 @@ app.get(
       trip: tripView(t),
       trail: positions.filter((_, i) => i % step === 0).map((p) => [p.lat, p.lng]),
       anomalies: all('SELECT * FROM anomalies WHERE trip_id = ? ORDER BY id', t.id),
-      alerts: all('SELECT * FROM alerts WHERE trip_id = ? ORDER BY id', t.id),
+      alerts: all(`SELECT * FROM alerts WHERE trip_id = ? ${t.status === 'EN_COURS' ? "AND type != 'CONTRAINTE'" : ''} ORDER BY id`, t.id),
+      media: all('SELECT id, kind, mime, created_at FROM media WHERE trip_id = ? ORDER BY id', t.id),
     });
   }),
 );
@@ -594,7 +674,7 @@ app.get(
     if (!isOwner && !t.share_active) {
       return res.json({ trip: { id: t.id, status: t.status, end_reason: t.end_reason, share_active: false, dest: { label: t.dest_label } }, ended: true });
     }
-    res.json(liveView(t));
+    res.json(liveView(t, { forOwner: isOwner }));
   }),
 );
 
@@ -623,7 +703,7 @@ app.post(
       ok: true,
       safety: fresh.safety,
       anomaly: openAnomaly(t.id),
-      alerts: openAlerts(t.id),
+      alerts: openAlerts(t.id, { includeSilent: false }),
       eta: fresh.eta,
       ping: fresh.last_ping_at ? { at: fresh.last_ping_at, from: fresh.last_ping_from } : null,
       reassured_at: fresh.last_reassure_at || null,
@@ -639,14 +719,14 @@ app.post(
     const t = ownTrip(req);
     if (t.status !== 'EN_COURS') fail(409, 'trajet_non_actif');
     const type = str(req.body.type, { max: 12, required: true });
-    if (!['DETOUR', 'ARRET', 'RETARD', 'VITESSE'].includes(type)) fail(400, 'type_invalide');
+    if (!['DETOUR', 'ARRET', 'RETARD', 'VITESSE', 'ACCIDENT'].includes(type)) fail(400, 'type_invalide');
     const existing = openAnomaly(t.id);
     if (existing) return res.json({ anomaly: existing });
     const t0 = now();
     const r = run(
       `INSERT INTO anomalies (trip_id, type, value, lat, lng, created_at, deadline) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       t.id, type, num(req.body.value, { required: false }), lat(req.body.lat, false), lng(req.body.lng, false),
-      t0, t0 + RULES.confirmTimeoutSec * 1000,
+      t0, t0 + (type === 'ACCIDENT' ? RULES.accidentTimeoutSec : RULES.confirmTimeoutSec) * 1000,
     );
     refreshSafety(t.id);
     res.status(201).json({ anomaly: get('SELECT * FROM anomalies WHERE id = ?', Number(r.lastInsertRowid)) });
@@ -665,8 +745,21 @@ app.post(
     if (!a) fail(404, 'anomalie_introuvable');
     const answer = str(req.body.answer, { max: 20, required: true });
     if (!['EN_SECURITE', 'AIDE'].includes(answer)) fail(400, 'reponse_invalide');
-    if (a.status !== 'EN_ATTENTE') return res.json({ ok: true, status: a.status, late: true });
     const t = get('SELECT * FROM trips WHERE id = ?', a.trip_id);
+    if (answer === 'EN_SECURITE') {
+      const pin = checkPin(req.user, req.body.pin);
+      if (pin === 'bad') fail(403, 'code_incorrect');
+      if (pin === 'duress') {
+        // Looks like "I'm OK" on the phone; the contacts get a silent alert.
+        tx(() => {
+          if (a.status === 'EN_ATTENTE') run('UPDATE anomalies SET status = ?, answered_at = ? WHERE id = ?', 'EN_SECURITE', now(), a.id);
+          createAlert(t, 'CONTRAINTE', a.id, lat(req.body.lat, false), lng(req.body.lng, false), { silent: true });
+          refreshSafety(t.id);
+        });
+        return res.json({ ok: true, status: 'EN_SECURITE' });
+      }
+    }
+    if (a.status !== 'EN_ATTENTE') return res.json({ ok: true, status: a.status, late: true });
     let alert = null;
     tx(() => {
       run('UPDATE anomalies SET status = ?, answered_at = ? WHERE id = ?', answer, now(), a.id);
@@ -695,6 +788,13 @@ app.post(
   auth,
   wrap((req, res) => {
     const t = ownTrip(req);
+    const pin = checkPin(req.user, req.body.pin);
+    if (pin === 'bad') fail(403, 'code_incorrect');
+    if (pin === 'duress') {
+      // Pretend the alert is cancelled; keep it open for the contacts and flag the duress.
+      tx(() => createAlert(t, 'CONTRAINTE', null, lat(req.body.lat, false), lng(req.body.lng, false), { silent: true }));
+      return res.json({ ok: true });
+    }
     tx(() => {
       run('UPDATE alerts SET resolved_at = ? WHERE trip_id = ? AND resolved_at IS NULL', now(), t.id);
       refreshSafety(t.id);
@@ -792,6 +892,7 @@ app.get('/following', auth, (req, res) => {
     trips: rows.map((t) => {
       const v = tripView(t);
       delete v.route;
+      if (openAlerts(t.id).some((x) => x.type === 'CONTRAINTE')) v.safety = 'ALERTE';
       const u = get('SELECT name, phone FROM users WHERE id = ?', t.user_id);
       return { ...v, traveler: u };
     }),
@@ -928,6 +1029,12 @@ app.get(
     }
   }),
 );
+
+// ---------- extra features (zones, places, weather, media, groups, volunteers, medical ID) ----------
+require('./features').register(app, {
+  auth, wrap, fail, str, num, lat, lng, all, get, run, tx, db, now, notify, followerIds, canFollow, ownTrip,
+  hashPassword, hooks, PUBLIC_URL, geo,
+});
 
 // ---------- test scenarios (mock users) ----------
 if (process.env.ENABLE_TEST_SCENARIOS === '1') require('./demo').register(app, { auth, wrap, fail, PORT });

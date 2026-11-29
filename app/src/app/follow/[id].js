@@ -1,9 +1,12 @@
 // "Vue compagnon": a trusted contact follows the traveller's trip.
 import { useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Image, Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { post } from '../../lib/api';
 import MapView from '../../components/MapView';
+import { getToken } from '../../lib/api';
+import { mediaUrl } from '../../lib/upload';
+import { API_URL } from '../../lib/config';
 import { Badge, Button, Card, Empty, Header, Icon, Num, Row, Screen, Txt } from '../../components/ui';
 import { EMERGENCY_NUMBER } from '../../lib/config';
 import { useI18n } from '../../lib/i18n';
@@ -116,6 +119,40 @@ export default function Follow() {
             </Row>
           </Card>
         ) : null}
+        {data.duress && (
+          <Card accent={colors.red}>
+            <Row gap={space.s} align="flex-start">
+              <Icon name="eye-off" size={18} color={colors.red} />
+              <Txt bold color={colors.text} style={{ flex: 1 }}>{t.duressNote}</Txt>
+            </Row>
+          </Card>
+        )}
+        {data.medical && Object.values(data.medical).some(Boolean) && (
+          <Card accent={colors.red}>
+            <Txt size="small" bold color={colors.red}>{t.medicalInfo}</Txt>
+            {Object.entries(data.medical).filter(([, v]) => v).map(([k, v]) => (
+              <Txt key={k} size="small" color={colors.text}>{t.medical[k]} : {v}</Txt>
+            ))}
+          </Card>
+        )}
+        {(data.media || []).filter((m) => m.kind === 'plaque').slice(-1).map((m) => (
+          <Card key={m.id} padded={false} style={{ overflow: 'hidden' }}>
+            <Image source={{ uri: `${API_URL}/media/${m.id}`, headers: { Authorization: `Bearer ${getToken()}` } }} style={{ width: '100%', height: 180 }} resizeMode="cover" />
+            <Txt size="small" bold color={colors.text} style={{ padding: space.m }}>{t.plateTitle}</Txt>
+          </Card>
+        ))}
+        {(data.media || []).filter((m) => m.kind === 'audio' || m.kind === 'video').length > 0 && (
+          <Card>
+            <Txt size="small" bold color={colors.textMuted}>{t.recordings}</Txt>
+            {(data.media || []).filter((m) => m.kind === 'audio' || m.kind === 'video').map((m) => (
+              <Row key={m.id} style={{ marginTop: space.s }}>
+                <Icon name={m.kind === 'video' ? 'video' : 'mic'} size={18} color={colors.red} />
+                <Txt color={colors.text} style={{ flex: 1 }}>{time(m.created_at)}</Txt>
+                <Button title={t.openMedia} variant="soft" style={{ minHeight: 40 }} onPress={() => Linking.openURL(mediaUrl(m.id))} />
+              </Row>
+            ))}
+          </Card>
+        )}
         {alerts.map((a) => (
           <Card key={a.id} accent={colors.red}>
             <Txt bold color={colors.text}>{t.alertType[a.type]}</Txt>

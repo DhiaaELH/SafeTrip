@@ -47,6 +47,19 @@ function pin(color, size, pulse) {
 }
 var C = ${JSON.stringify({ blue: colors.blue, green: colors.green, red: colors.red })};
 var routeL = null, trailL = null, me = null, meColor = null, dest = null, start = null, userMoved = false, lastFitKey = '', last = {};
+var markersL = L.layerGroup().addTo(map), markersKey = '';
+function drawMarkers(list) {
+  var key = JSON.stringify(list || []);
+  if (key === markersKey) return;
+  markersKey = key;
+  markersL.clearLayers();
+  (list || []).forEach(function (m) {
+    if (m.radius) L.circle([m.lat, m.lng], { radius: m.radius, color: m.color, weight: 1, fillColor: m.color, fillOpacity: 0.18 }).addTo(markersL);
+    var mk = L.marker([m.lat, m.lng], { icon: pin(m.color, m.size || 16, false) }).addTo(markersL);
+    if (m.label) mk.bindTooltip(m.label, { direction: 'top', offset: [0, -8] });
+    mk.on('click', function () { post({ type: 'marker', id: m.id }); });
+  });
+}
 map.on('dragstart', function(){ userMoved = true; });
 map.on('moveend', function(){ var c = map.getCenter(); post({ type: 'center', lat: c.lat, lng: c.lng, zoom: map.getZoom() }); });
 function fit(d) {
@@ -85,6 +98,7 @@ window.update = function(d) {
       if (mc !== meColor) { me.setIcon(pin(mc, 22, true)); meColor = mc; }
     }
   } else if (me) { map.removeLayer(me); me = null; }
+  drawMarkers(d.markers);
   if (d.picker) return;
   var fitKey = JSON.stringify([d.dest, d.start, d.route ? d.route.length : 0, !!d.me]);
   if (d.follow && d.me && !userMoved && lastFitKey === fitKey) map.panTo([d.me.lat, d.me.lng], { animate: true });
@@ -129,7 +143,7 @@ function MapControls({ onZoom, onRecenter, onExpand, onClose, expanded, top = sp
 }
 
 const MapView = forwardRef(function MapView(
-  { route, trail, me, dest, start, follow = false, style, expandable = true, picker = false, initialCenter, onCenter, controls = true, controlsTop, onRecenter },
+  { route, trail, me, dest, start, markers, onMarker, follow = false, style, expandable = true, picker = false, initialCenter, onCenter, controls = true, controlsTop, onRecenter },
   ref,
 ) {
   const web = useRef(null);
@@ -147,8 +161,8 @@ const MapView = forwardRef(function MapView(
   }, []);
 
   const payload = useMemo(
-    () => JSON.stringify({ route: route?.length ? route : null, trail, me, dest, start, follow, picker }),
-    [route, trail, me, dest, start, follow, picker],
+    () => JSON.stringify({ route: route?.length ? route : null, trail, me, dest, start, follow, picker, markers }),
+    [route, trail, me, dest, start, follow, picker, markers],
   );
 
   useEffect(() => {
@@ -169,6 +183,7 @@ const MapView = forwardRef(function MapView(
     }
     if (m.type === 'ready') setReady(true);
     else if (m.type === 'center' && onCenter) onCenter({ lat: m.lat, lng: m.lng, zoom: m.zoom });
+    else if (m.type === 'marker' && onMarker) onMarker(m.id);
   };
 
   return (
@@ -186,6 +201,7 @@ const MapView = forwardRef(function MapView(
         overScrollMode="never"
         setSupportMultipleWindows={false}
         cacheEnabled
+        cacheMode="LOAD_CACHE_ELSE_NETWORK"
       />
       {controls && (
         <MapControls
@@ -205,6 +221,7 @@ const MapView = forwardRef(function MapView(
                 me={me}
                 dest={dest}
                 start={start}
+                markers={markers}
                 follow={follow}
                 style={{ flex: 1 }}
                 expandable={false}

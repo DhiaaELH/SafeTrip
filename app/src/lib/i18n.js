@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { I18nManager } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import { EXTRA, withExtra } from './i18n_extra';
 
 const fr = {
   appTagline: 'Partager son trajet, alerter en cas d\'imprévu.',
@@ -772,7 +773,7 @@ export const LANGS = [
   { code: 'ar', label: 'العربية' },
   { code: 'en', label: 'English' },
 ];
-const DICTS = { fr, ar, en };
+const DICTS = { fr: withExtra(fr, EXTRA.fr), ar: withExtra(ar, EXTRA.ar), en: withExtra(en, EXTRA.en) };
 const LOCALES = { fr: 'fr-FR', ar: 'ar-TN', en: 'en-GB' };
 
 const I18nContext = createContext(null);

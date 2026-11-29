@@ -19,6 +19,12 @@ const ICON = {
   trajet_termine: ['flag', colors.textMuted],
   demande_nouvelles: ['message-circle', colors.blue],
   rassure: ['message-circle', colors.green],
+  panne: ['tool', colors.orange],
+  batterie_faible: ['battery', colors.orange],
+  media_ajoute: ['camera', colors.blue],
+  groupe_invitation: ['users', colors.violet],
+  groupe_arrive: ['check-circle', colors.green],
+  volontaire_alerte: ['plus-square', colors.red],
 };
 
 export default function NotificationsScreen() {

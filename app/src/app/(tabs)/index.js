@@ -40,6 +40,10 @@ export default function Home() {
           <Icon name="shield" size={16} color={colors.white} />
         </LinearGradient>
         <Txt bold color={colors.text} style={{ flex: 1 }}>SafeTrip</Txt>
+        <Pressable onPress={() => router.push('/urgence')} style={s.urgent} accessibilityRole="button" accessibilityLabel={t.emergency}>
+          <Icon name="plus-square" size={16} color={colors.white} />
+          <Txt size="small" bold color={colors.white}>{t.emergency}</Txt>
+        </Pressable>
         <IconButton name="bell" badge={unread} onPress={() => router.push('/notifications')} label={t.notifications} />
         <Pressable onPress={() => router.navigate('/settings')} accessibilityLabel={t.settings}>
           <Avatar name={user?.name} size={44} />
@@ -141,6 +145,7 @@ export default function Home() {
 
 const useStyles = makeStyles((c) => ({
   logo: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  urgent: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: space.m, borderRadius: radius.pill, backgroundColor: c.red },
   hero: { borderRadius: radius.xl, padding: space.xl, overflow: 'visible' },
   whitePill: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: space.m, height: 30, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.2)' },
   pulseDot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: c.white },

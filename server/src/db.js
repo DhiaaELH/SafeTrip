@@ -124,13 +124,79 @@ CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_id, id);
 `);
 
 // Columns added after the first version (ignored if they already exist).
-for (const col of ['last_ping_at INTEGER', 'last_ping_from TEXT', 'last_reassure_at INTEGER']) {
-  try {
-    db.exec(`ALTER TABLE trips ADD COLUMN ${col}`);
-  } catch {
-    // already there
+const addColumns = (table, cols) => {
+  for (const col of cols) {
+    try {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${col}`);
+    } catch {
+      // already there
+    }
   }
-}
+};
+addColumns('trips', [
+  'last_ping_at INTEGER',
+  'last_ping_from TEXT',
+  'last_reassure_at INTEGER',
+  "kind TEXT NOT NULL DEFAULT 'trajet'", // trajet | minuterie | groupe
+  'group_id INTEGER',
+  'options TEXT', // JSON: safeRoute, crash, plate, record, volunteers
+]);
+addColumns('users', [
+  'medical TEXT', // JSON medical ID
+  'share_medical INTEGER NOT NULL DEFAULT 0',
+  'safe_pin_hash TEXT', // PIN to confirm "I'm OK"
+  'duress_pin_hash TEXT', // PIN that looks normal but sends a silent alert
+  'is_volunteer INTEGER NOT NULL DEFAULT 0',
+  'vol_lat REAL',
+  'vol_lng REAL',
+  'vol_at INTEGER',
+]);
+
+db.exec(`
+-- Community-reported dangerous places.
+CREATE TABLE IF NOT EXISTS zones (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  type TEXT NOT NULL,
+  comment TEXT,
+  lat REAL NOT NULL, lng REAL NOT NULL,
+  confirmations INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_zones_pos ON zones(lat, lng);
+CREATE TABLE IF NOT EXISTS zone_votes (
+  zone_id INTEGER NOT NULL REFERENCES zones(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (zone_id, user_id)
+);
+
+-- Photos and recordings attached to a trip (taxi plate, alert audio/video, accident report).
+CREATE TABLE IF NOT EXISTS media (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  trip_id INTEGER REFERENCES trips(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, -- plaque | audio | video | photo
+  mime TEXT NOT NULL,
+  file TEXT NOT NULL,
+  size INTEGER,
+  created_at INTEGER NOT NULL
+);
+
+-- Group trips: everyone sees when each member arrives.
+CREATE TABLE IF NOT EXISTS groups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  closed_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS group_members (
+  group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'INVITE', -- INVITE | MEMBRE
+  PRIMARY KEY (group_id, user_id)
+);
+`);
 
 function tx(fn) {
   db.exec('BEGIN');

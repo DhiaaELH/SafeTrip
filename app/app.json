@@ -22,6 +22,11 @@
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
+        "CAMERA",
+        "RECORD_AUDIO",
         "VIBRATE"
       ]
     },
@@ -33,16 +38,49 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "SafeTrip utilise votre position pendant un trajet pour la partager avec vos proches de confiance."
+          "locationWhenInUsePermission": "SafeTrip utilise votre position pendant un trajet pour la partager avec vos proches de confiance.",
+          "locationAlwaysAndWhenInUsePermission": "SafeTrip peut suivre votre trajet même application fermée, si vous l’activez.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       [
         "expo-notifications",
         {
-          "color": "#3B82F6"
+          "color": "#7C3AED"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "SafeTrip utilise la caméra pour la photo de plaque et l’enregistrement vidéo en cas d’alerte.",
+          "microphonePermission": "SafeTrip enregistre le son en cas d’alerte, si vous l’activez.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "SafeTrip enregistre le son en cas d’alerte, si vous l’activez."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "SafeTrip utilise la caméra pour les photos du constat et de la plaque.",
+          "photosPermission": "SafeTrip peut joindre des photos au constat d’accident."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "SafeTrip écoute votre commande vocale (« accident », « étouffement »…).",
+          "speechRecognitionPermission": "SafeTrip reconnaît votre commande vocale."
+        }
+      ],
+      "expo-quick-actions",
+      "expo-sensors"
     ]
   }
 }

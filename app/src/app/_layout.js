@@ -7,7 +7,10 @@ import { I18nProvider } from '../lib/i18n';
 import { AuthProvider, useAuth } from '../lib/auth';
 import { NotificationsProvider } from '../lib/notify';
 import { TripProvider } from '../lib/tracking';
+import { TripExtrasProvider } from '../lib/tripExtras';
+import '../lib/background'; // defines the background location task at start-up
 import { colors, ThemeProvider, useTheme } from '../lib/theme';
+import { PrefsProvider } from '../lib/prefs';
 
 function Splash() {
   return (
@@ -25,6 +28,7 @@ function RootStack() {
   return (
     <NotificationsProvider>
       <TripProvider>
+        <TripExtrasProvider>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
           <Stack.Protected guard={!!user}>
@@ -37,11 +41,30 @@ function RootStack() {
             <Stack.Screen name="contact/new" options={{ presentation: 'modal' }} />
             <Stack.Screen name="pick" options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="notifications" />
+            <Stack.Screen name="group/new" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="group/[id]" />
+            <Stack.Screen name="trip/checklist" options={{ presentation: 'modal' }} />
           </Stack.Protected>
           <Stack.Protected guard={!user}>
             <Stack.Screen name="login" options={{ animation: 'fade' }} />
           </Stack.Protected>
+          {/* Emergency tools: available with or without an account */}
+          <Stack.Screen name="urgence/index" />
+          <Stack.Screen name="urgence/guide/index" />
+          <Stack.Screen name="urgence/guide/[id]" />
+          <Stack.Screen name="urgence/rcp" />
+          <Stack.Screen name="urgence/numeros" />
+          <Stack.Screen name="urgence/fiche" />
+          <Stack.Screen name="urgence/proximite" />
+          <Stack.Screen name="urgence/constat" />
+          <Stack.Screen name="urgence/panne" />
+          <Stack.Screen name="urgence/faux-appel" />
+          <Stack.Screen name="urgence/appel" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="urgence/quiz/index" />
+          <Stack.Screen name="urgence/quiz/[id]" />
+          <Stack.Screen name="urgence/benevole" />
         </Stack>
+        </TripExtrasProvider>
       </TripProvider>
     </NotificationsProvider>
   );
@@ -51,11 +74,13 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
+        <PrefsProvider>
         <I18nProvider>
           <AuthProvider>
             <RootStack />
           </AuthProvider>
         </I18nProvider>
+        </PrefsProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

@@ -68,8 +68,8 @@ export default function Sos() {
       </View>
       <AlertActions
         trip={tripRef.current}
-        onSafe={async () => {
-          await resolve().catch(() => {});
+        onSafe={async (pin) => {
+          await resolve(pin);
           close();
         }}
       />

@@ -5,6 +5,8 @@ import { BackHandler, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import AlertActions from '../../components/AlertActions';
+import PinModal from '../../components/PinModal';
+import { useAuth } from '../../lib/auth';
 import { Button, Icon, Num, Screen, Txt } from '../../components/ui';
 import { useI18n } from '../../lib/i18n';
 import { useTrip } from '../../lib/tracking';
@@ -16,6 +18,9 @@ export default function Check() {
   const styles = useStyles();
   const { t, errorText } = useI18n();
   const { live, respond, resolve, refresh, setCheckOpen } = useTrip();
+  const { user } = useAuth();
+  const [pinAsk, setPinAsk] = useState(false);
+  const [pinError, setPinError] = useState(null);
   const [anomaly, setAnomaly] = useState(live?.anomaly || null);
   const [phase, setPhase] = useState('ask'); // ask | waiting | alerted | safe
   const [left, setLeft] = useState(60);
@@ -68,11 +73,18 @@ export default function Check() {
     return () => clearInterval(timer);
   }, [anomaly, phase, refresh]);
 
-  const answer = async (a) => {
+  const answer = async (a, pin) => {
+    // "I'm OK" asks for the code when one is set (the duress code also works here).
+    if (a === 'EN_SECURITE' && user?.pin_enabled && pin == null) {
+      setPinAsk(true);
+      return;
+    }
     setBusy(a);
     setError(null);
     try {
-      const r = await respond(a);
+      const r = await respond(a, pin);
+      setPinAsk(false);
+      setPinError(null);
       if (a === 'AIDE' || r?.status === 'SANS_REPONSE') setPhase('alerted');
       else {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -80,7 +92,8 @@ export default function Check() {
         setTimeout(close, 1400);
       }
     } catch (e) {
-      setError(errorText(e.code));
+      if (pinAsk || pin != null) setPinError(errorText(e.code));
+      else setError(errorText(e.code));
     } finally {
       setBusy(null);
     }
@@ -110,8 +123,8 @@ export default function Check() {
         </View>
         <AlertActions
           trip={tripRef.current}
-          onSafe={async () => {
-            await resolve();
+          onSafe={async (pin) => {
+            await resolve(pin);
             close();
           }}
         />
@@ -149,6 +162,7 @@ export default function Check() {
       <Txt size="hero" bold center style={{ marginTop: space.xl }}>{t.areYouSafe}</Txt>
       <Txt center style={{ marginTop: space.m }}>{t.checkSub}</Txt>
       {error ? <Txt size="small" color={colors.red} center style={{ marginTop: space.m }}>{error}</Txt> : null}
+      <PinModal visible={pinAsk} error={pinError} onCancel={() => { setPinAsk(false); setPinError(null); }} onSubmit={(pin) => answer('EN_SECURITE', pin)} />
     </Screen>
   );
 }

@@ -28,6 +28,11 @@ export function createDetector(rules = DEFAULT_RULES) {
     // Returns { arrived } or { anomaly: { type, value } } or {}.
     check(pos, trip, now = Date.now()) {
       if (pos.acc != null && pos.acc > MAX_ACCURACY_M) return { weak: true };
+      // Check-in timer (no destination): the only check is the time running out.
+      if (trip.kind === 'minuterie') {
+        if (now >= trip.eta && now > snoozed.RETARD) return { anomaly: { type: 'RETARD', value: Math.round((now - trip.eta) / 60e3) } };
+        return {};
+      }
       const dest = trip.dest;
       const toDest = distance(pos, dest);
       if (toDest <= Math.max(ARRIVAL_M, Math.min(pos.acc || 0, 80))) return { arrived: true };

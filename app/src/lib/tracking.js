@@ -13,14 +13,21 @@ import { createDetector, DEFAULT_RULES } from './detector';
 import { pointAlong } from './geo';
 import { navigate, showLocalNotification } from './notify';
 import { useI18n } from './i18n';
+import { usePrefs } from './prefs';
+import { say } from './speak';
 
 const TripContext = createContext(null);
 const KEEP_AWAKE_TAG = 'safetrip-trip';
 
 export function TripProvider({ children }) {
   const { user } = useAuth();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const { prefs } = usePrefs();
   const [live, setLive] = useState(null); // server liveView of my running trip
+  const [queued, setQueued] = useState(0); // positions waiting to be sent (offline)
+  const queueRef = useRef([]);
+  const speakRef = useRef({});
+  speakRef.current = { on: prefs.speakAlerts, lang };
   const [lastPos, setLastPos] = useState(null);
   const [online, setOnline] = useState(true);
   const [weakGps, setWeakGps] = useState(false);
@@ -77,6 +84,7 @@ export function TripProvider({ children }) {
     if (checkOpenRef.current) return;
     checkOpenRef.current = true;
     Vibration.vibrate([0, 600, 400, 600, 400, 600]);
+    if (speakRef.current.on) say(tRef.current.areYouSafe, speakRef.current.lang);
     navigate('/trip/check');
   };
 
@@ -163,8 +171,23 @@ export function TripProvider({ children }) {
         const r = await post(`/trips/${l.trip.id}/position`, { ...p, battery: batteryRef.current });
         setOnline(true);
         applyServerState(r);
+        // Back online: send the positions recorded while offline, in order.
+        if (queueRef.current.length) {
+          const batch = queueRef.current.splice(0, 200);
+          post(`/trips/${l.trip.id}/positions`, { points: batch })
+            .then(() => setQueued(queueRef.current.length))
+            .catch(() => {
+              queueRef.current.unshift(...batch);
+            });
+        }
       } catch (e) {
-        if (e.code === 'network') setOnline(false);
+        if (e.code === 'network') {
+          setOnline(false);
+          // Offline: keep the position to send it later (max ~1 h of positions).
+          queueRef.current.push(p);
+          if (queueRef.current.length > 720) queueRef.current.shift();
+          setQueued(queueRef.current.length);
+        }
         if (e.status === 409) refresh(); // trip ended elsewhere (e.g. sharing expired)
       }
     },
@@ -264,12 +287,12 @@ export function TripProvider({ children }) {
         return r;
       },
       endTrip,
-      respond: async (answer) => {
+      respond: async (answer, pin) => {
         const l = liveRef.current;
         if (!l?.anomaly) return null;
         Vibration.cancel();
         const p = posRef.current;
-        const r = await post(`/anomalies/${l.anomaly.id}/respond`, { answer, lat: p?.lat, lng: p?.lng });
+        const r = await post(`/anomalies/${l.anomaly.id}/respond`, { answer, pin, lat: p?.lat, lng: p?.lng });
         if (answer === 'EN_SECURITE') detectorRef.current?.snooze(l.anomaly.type);
         // After a detour the traveller confirmed: plan a new route from where they are.
         if (answer === 'EN_SECURITE' && l.anomaly.type === 'DETOUR' && p) {
@@ -288,10 +311,11 @@ export function TripProvider({ children }) {
         await refresh();
         return r.alert;
       },
-      resolve: async () => {
+      resolve: async (pin) => {
         const l = liveRef.current;
         if (!l) return;
-        await post(`/trips/${l.trip.id}/resolve`);
+        const p = posRef.current;
+        await post(`/trips/${l.trip.id}/resolve`, { pin, lat: p?.lat, lng: p?.lng });
         await refresh();
       },
       reassure: async () => {
@@ -308,16 +332,18 @@ export function TripProvider({ children }) {
         detectorRef.current?.snooze('RETARD');
       },
       simulate: (type) => {
-        const values = { DETOUR: 420, ARRET: 5, RETARD: 12, VITESSE: 64 };
+        const values = { DETOUR: 420, ARRET: 5, RETARD: 12, VITESSE: 64, ACCIDENT: 5 };
         reportAnomaly(type, values[type]);
       },
       simulating,
       setSimulating,
+      queued,
+      report: reportAnomaly,
       setCheckOpen: (v) => {
         checkOpenRef.current = v;
       },
     }),
-    [active, lastEnded, lastPos, online, weakGps, demo, refresh, endTrip, reportAnomaly, simulating, applyServerState],
+    [active, lastEnded, lastPos, online, weakGps, demo, refresh, endTrip, reportAnomaly, simulating, applyServerState, queued],
   );
 
   return <TripContext.Provider value={value}>{children}</TripContext.Provider>;

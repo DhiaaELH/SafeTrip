@@ -1,14 +1,15 @@
 // Trip creation: from (default: current location) → to (search or pick on the map),
 // travel mode, duration (slider, or tap to type), safety margin, contacts.
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import MapView from './MapView';
-import { Avatar, Button, Card, Divider, Empty, ErrorBox, Header, Icon, Input, ListItem, Num, Row, Screen, Section, Txt } from './ui';
+import TripOptions from './TripOptions';
+import { Avatar, Button, Card, Divider, Empty, ErrorBox, Header, Icon, Input, ListItem, Num, Row, Screen, Section, Segmented, Txt } from './ui';
 import { get, post } from '../lib/api';
 import { fmtDistance, fmtDuration } from '../lib/geo';
 import { useI18n } from '../lib/i18n';
@@ -16,6 +17,7 @@ import { openPicker } from '../lib/picker';
 import { useTrip } from '../lib/tracking';
 import { colors, font, glow, makeStyles, radius, space, tint } from '../lib/theme';
 import { useData } from '../lib/useData';
+import { usePrefs } from '../lib/prefs';
 
 const MODES = [
   { key: 'pied', icon: 'walk' },
@@ -24,7 +26,7 @@ const MODES = [
 ];
 const MARGINS = [0, 5, 10, 15];
 
-export default function NewTrip({ favId }) {
+export default function NewTrip({ favId, groupId: initialGroup }) {
   const { t, row, time, errorText } = useI18n();
   const s = useStyles();
   const { startTrip } = useTrip();
@@ -51,6 +53,14 @@ export default function NewTrip({ favId }) {
   const [favName, setFavName] = useState(null);
   const [favSaved, setFavSaved] = useState(false);
   const searchTimer = useRef(null);
+  const { prefs, setPref } = usePrefs();
+  const [kind, setKind] = useState(initialGroup ? 'groupe' : 'trajet'); // trajet | minuterie | groupe
+  const [timerMin, setTimerMin] = useState(30);
+  const [options, setOptions] = useState(prefs.tripOptions);
+  const groups = useData('/groups');
+  const [groupId, setGroupId] = useState(initialGroup ? Number(initialGroup) : null);
+  const myGroups = (groups.data?.groups || []).filter((g) => !g.closed_at && g.members.some((m) => m.me && m.status === 'MEMBRE'));
+  const isTimer = kind === 'minuterie';
 
   // Current position (default starting point).
   const locate = async () => {
@@ -132,7 +142,7 @@ export default function NewTrip({ favId }) {
     setRouting(true);
     setError(null);
     setCustomMin(null);
-    post('/geo/route', { from: start, to: dest, mode })
+    post('/geo/route', { from: start, to: dest, mode, safe: options.safeRoute && mode !== 'voiture' })
       .then((r) => !stale && setRoute(r))
       .catch((e) => !stale && (setRoute(null), setError(errorText(e.code))))
       .finally(() => !stale && setRouting(false));
@@ -140,7 +150,7 @@ export default function NewTrip({ favId }) {
       stale = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dest, mode, start && Math.round(start.lat * 1000), start && Math.round(start.lng * 1000)]);
+  }, [dest, mode, options.safeRoute, start && Math.round(start.lat * 1000), start && Math.round(start.lng * 1000)]);
 
   const toggle = (id) => {
     const next = new Set(selected);
@@ -166,7 +176,13 @@ export default function NewTrip({ favId }) {
     setError(null);
     setBusy(true);
     try {
-      await startTrip({ dest, start, mode, margin_min: margin, duration_min: customMin || undefined, contact_ids: [...(selected || [])] });
+      setPref('tripOptions', options);
+      const opts = { ...options, safeRoute: options.safeRoute && mode !== 'voiture', crash: options.crash && mode !== 'pied', plate: options.plate && mode === 'voiture' };
+      if (isTimer) {
+        await startTrip({ kind, start, mode: 'pied', duration_min: timerMin, margin_min: 0, options: opts, contact_ids: [...(selected || [])] });
+      } else {
+        await startTrip({ kind, group_id: kind === 'groupe' ? groupId : undefined, dest, start, mode, margin_min: margin, duration_min: customMin || undefined, options: opts, contact_ids: [...(selected || [])] });
+      }
     } catch (e) {
       setError(errorText(e.code));
     } finally {
@@ -186,10 +202,66 @@ export default function NewTrip({ favId }) {
     <Screen
       tabs
       header={<Header title={t.newTrip} />}
-      footer={<Button title={t.startSurveillance} icon="shield" big onPress={go} loading={busy} disabled={!route || !start || !selected?.size} />}
+      footer={
+        <Button
+          title={t.startSurveillance}
+          icon="shield"
+          big
+          onPress={go}
+          loading={busy}
+          disabled={!start || !selected?.size || (isTimer ? false : !route) || (kind === 'groupe' && !groupId)}
+        />
+      }
     >
+      <Segmented value={kind} onChange={setKind} options={['trajet', 'minuterie', 'groupe'].map((k) => ({ value: k, label: t.tripKinds[k] }))} />
+
+      {kind === 'groupe' && (
+        <View style={{ marginTop: space.m }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.s }}>
+            {myGroups.map((g) => (
+              <Pressable key={g.id} onPress={() => setGroupId(g.id)} style={[s.chip, { flexDirection: row }, groupId === g.id && { backgroundColor: colors.violet }]}>
+                <Icon name="users" size={14} color={groupId === g.id ? colors.white : colors.violet} />
+                <Txt size="small" bold color={groupId === g.id ? colors.white : colors.text}>{g.name}</Txt>
+              </Pressable>
+            ))}
+            <Pressable onPress={() => router.push('/group/new')} style={[s.chip, { flexDirection: row }]}>
+              <Icon name="plus" size={14} color={colors.violet} />
+              <Txt size="small" bold color={colors.violet}>{t.newGroup}</Txt>
+            </Pressable>
+          </ScrollView>
+        </View>
+      )}
+
+      {isTimer ? (
+        <Card notch style={{ marginTop: space.m }}>
+          <Txt size="small">{t.timerHint}</Txt>
+          <Row justify="space-between" align="flex-end" style={{ marginTop: space.l }}>
+            <View>
+              <Txt size="small">{t.timerLabel}</Txt>
+              <Num size="hero" bold style={{ fontSize: 40, lineHeight: 48 }}>{fmtDuration(timerMin * 60)}</Num>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Txt size="small">{t.arrivalAt}</Txt>
+              <Num size="title" bold color={colors.violet}>{time(Date.now() + timerMin * 60e3)}</Num>
+            </View>
+          </Row>
+          <Slider
+            style={{ marginTop: space.s, marginHorizontal: -space.s, height: 40 }}
+            minimumValue={5}
+            maximumValue={240}
+            step={5}
+            value={timerMin}
+            onValueChange={(v) => setTimerMin(Math.round(v))}
+            minimumTrackTintColor={colors.violet}
+            maximumTrackTintColor={colors.surface2}
+            thumbTintColor={colors.violet}
+          />
+        </Card>
+      ) : null}
+
+      {!isTimer && (<>
       {/* From → To */}
-      <Card notch padded={false}>
+      <Card notch padded={false} style={{ marginTop: space.m }}>
         <Pressable onPress={pickStart} style={[s.place, { flexDirection: row }]} accessibilityRole="button">
           <View style={s.rail}>
             <View style={[s.dot, { backgroundColor: colors.blue }]} />
@@ -376,6 +448,24 @@ export default function NewTrip({ favId }) {
         </Row>
         <Txt size="small" color={colors.textFaint}>{t.marginHint}</Txt>
       </Section>
+
+      </>)}
+
+      <View style={{ marginTop: space.xxl }}>
+        <TripOptions
+          value={options}
+          onChange={setOptions}
+          mode={isTimer ? 'pied' : mode}
+          kind={kind}
+          checklistKind={isTimer ? 'nature' : mode === 'voiture' ? 'route' : new Date().getHours() >= 20 || new Date().getHours() < 6 ? 'nuit' : 'ville'}
+        />
+        {route?.safe_score != null && options.safeRoute && !isTimer && (
+          <Row gap={space.s} style={{ marginTop: space.s }}>
+            <Icon name="sun" size={14} color={colors.orange} />
+            <Txt size="small" color={colors.orange}>{t.litShare(Math.round(route.safe_score * 100))}</Txt>
+          </Row>
+        )}
+      </View>
 
       {/* Contacts: tap avatars to include / exclude */}
       <Section title={t.shareWith} action={t.addContact} onAction={() => router.push('/contact/new')}>

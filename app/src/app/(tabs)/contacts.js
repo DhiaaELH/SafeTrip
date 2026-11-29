@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Badge, Button, Card, Divider, Empty, Header, IconButton, ListItem, Row, Screen, Section, Segmented, Txt } from '../../components/ui';
+import GroupsList from '../../components/GroupsList';
 import { del, post } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { colors, safetyColor, space, useTheme } from '../../lib/theme';
@@ -13,9 +14,9 @@ export default function Contacts() {
   useTheme();
   const { t, time } = useI18n();
   const params = useLocalSearchParams();
-  const [view, setView] = useState(params.view === 'follow' ? 'follow' : 'mine');
+  const [view, setView] = useState(['follow', 'groups'].includes(params.view) ? params.view : 'mine');
   useEffect(() => {
-    if (params.view === 'follow') setView('follow');
+    if (['follow', 'groups'].includes(params.view)) setView(params.view);
   }, [params.view]);
 
   const contacts = useData('/contacts');
@@ -52,10 +53,13 @@ export default function Contacts() {
         options={[
           { value: 'mine', label: t.myContacts },
           { value: 'follow', label: pending.length ? `${t.iFollow} (${pending.length})` : t.iFollow },
+          { value: 'groups', label: t.groups },
         ]}
       />
 
-      {view === 'mine' ? (
+      {view === 'groups' ? (
+        <GroupsList />
+      ) : view === 'mine' ? (
         <Section title={t.myContacts}>
           {list.length === 0 && !contacts.loading ? (
             <Empty icon="users" text={t.noContacts} />

@@ -4,6 +4,7 @@ import { API_URL } from './config';
 let token = null;
 let onUnauthorized = () => {};
 
+export const getToken = () => token;
 export const setToken = (t) => {
   token = t;
 };
@@ -50,4 +51,5 @@ export async function api(path, { method = 'GET', body, timeout = 15000 } = {}) 
 export const get = (p) => api(p);
 export const post = (p, body = {}) => api(p, { method: 'POST', body });
 export const patch = (p, body = {}) => api(p, { method: 'PATCH', body });
+export const put = (p, body = {}) => api(p, { method: 'PUT', body });
 export const del = (p) => api(p, { method: 'DELETE' });

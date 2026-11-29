@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Card, Divider, Empty, Header, ListItem, Screen } from '../components/ui';
 import { screenFor, useNotifications } from '../lib/notify';
 import { useI18n } from '../lib/i18n';
-import { colors } from '../lib/theme';
+import { colors, useTheme } from '../lib/theme';
 
 const ICON = {
   alerte: ['alert-octagon', colors.red],
@@ -22,6 +22,7 @@ const ICON = {
 };
 
 export default function NotificationsScreen() {
+  useTheme();
   const { t, time, date } = useI18n();
   const { items, textFor, markRead } = useNotifications();
 

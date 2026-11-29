@@ -201,7 +201,7 @@ export function TripProvider({ children }) {
       const l = liveRef.current;
       const p = posRef.current;
       if (l && p && detectorRef.current) {
-        const res = detectorRef.current.check({ ...p, acc: Math.min(p.acc ?? 0, 50) }, l.trip);
+        const res = detectorRef.current.check({ ...p, acc: Math.min(p.acc ?? 0, 50), stale: true }, l.trip);
         if (res?.anomaly) reportAnomaly(res.anomaly.type, res.anomaly.value);
       }
       if (Date.now() - lastSentRef.current > 8000) {
@@ -238,7 +238,7 @@ export function TripProvider({ children }) {
       if (simProgress.current.route !== route) simProgress.current = { route, meters: 0 }; // new route: start over
       simProgress.current.meters += 30;
       const p = pointAlong(route, simProgress.current.meters);
-      handlePosition({ coords: { latitude: p.lat, longitude: p.lng, accuracy: 5, speed: 15 }, timestamp: Date.now() });
+      handlePosition({ coords: { latitude: p.lat, longitude: p.lng, accuracy: 5, speed: 1.4 }, timestamp: Date.now() });
       if (p.done) setSimulating(false);
     }, 2000);
     return () => clearInterval(timer);
@@ -308,7 +308,7 @@ export function TripProvider({ children }) {
         detectorRef.current?.snooze('RETARD');
       },
       simulate: (type) => {
-        const values = { DETOUR: 420, ARRET: 5, RETARD: 12 };
+        const values = { DETOUR: 420, ARRET: 5, RETARD: 12, VITESSE: 64 };
         reportAnomaly(type, values[type]);
       },
       simulating,

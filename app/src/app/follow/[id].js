@@ -1,16 +1,17 @@
 // "Vue compagnon": a trusted contact follows the traveller's trip.
 import { useEffect, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { post } from '../../lib/api';
 import MapView from '../../components/MapView';
 import { Badge, Button, Card, Empty, Header, Icon, Num, Row, Screen, Txt } from '../../components/ui';
 import { EMERGENCY_NUMBER } from '../../lib/config';
 import { useI18n } from '../../lib/i18n';
-import { colors, safetyColor, space } from '../../lib/theme';
+import { colors, makeStyles, radius, safetyColor, space } from '../../lib/theme';
 import { useData } from '../../lib/useData';
 
 export default function Follow() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams();
   const { t, time, ago, row } = useI18n();
   const { data, error, loading, reload } = useData(`/trips/${id}/live`, { interval: 5000 });
@@ -129,8 +130,8 @@ export default function Follow() {
   );
 }
 
-const styles = StyleSheet.create({
-  status: { alignItems: 'center', gap: space.m, padding: space.l, backgroundColor: colors.surface, borderLeftWidth: 4 },
-  grid: { gap: 1, backgroundColor: colors.line, borderWidth: 1, borderColor: colors.line },
-  cell: { flex: 1, backgroundColor: colors.surface, padding: space.l, gap: space.xs },
-});
+const useStyles = makeStyles((colors) => ({
+  status: { alignItems: 'center', gap: space.m, padding: space.l, marginHorizontal: space.l, marginBottom: space.m, borderRadius: radius.l, borderTopLeftRadius: radius.notch, backgroundColor: colors.surface },
+  grid: { gap: space.s },
+  cell: { flex: 1, backgroundColor: colors.surface, padding: space.l, gap: space.xs, borderRadius: radius.l },
+}));

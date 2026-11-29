@@ -3,14 +3,14 @@
 // asks our server every 5 seconds for news and shows them itself
 // (as a phone notification and as a banner inside the app).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform, Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
+import { AppState, Platform, Pressable, Text, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { get, post } from './api';
 import { useAuth } from './auth';
 import { useI18n } from './i18n';
-import { colors, space, type } from './theme';
+import { colors, font, makeStyles, radius, space, type } from './theme';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -95,6 +95,7 @@ export function NotificationsProvider({ children }) {
   const { user } = useAuth();
   const { t, row } = useI18n();
   const insets = useSafeAreaInsets();
+  const styles = useStyles();
   const [items, setItems] = useState([]);
   const [unread, setUnread] = useState(0);
   const [banner, setBanner] = useState(null);
@@ -207,7 +208,7 @@ export function NotificationsProvider({ children }) {
           }}
           style={[styles.banner, { top: insets.top + space.s, flexDirection: row }, banner.urgent && styles.bannerUrgent]}
         >
-          <View style={[styles.bannerBar, { backgroundColor: banner.urgent ? colors.white : colors.blue }]} />
+          <View style={[styles.bannerBar, { backgroundColor: banner.urgent ? colors.white : colors.violet }]} />
           <Text style={[styles.bannerText, banner.urgent && { color: colors.white }]} numberOfLines={2}>
             {banner.text}
           </Text>
@@ -219,25 +220,24 @@ export function NotificationsProvider({ children }) {
 
 export const useNotifications = () => useContext(NotifContext);
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   banner: {
     position: 'absolute',
     left: space.l,
     right: space.l,
-    minHeight: 56,
+    minHeight: 60,
     alignItems: 'center',
     gap: space.m,
-    paddingRight: space.l,
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.line,
-    elevation: 8,
-    shadowColor: '#000',
+    paddingHorizontal: space.l,
+    borderRadius: radius.l,
+    backgroundColor: c.surface,
+    elevation: 12,
+    shadowColor: c.shadow,
     shadowOpacity: 0.3,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
   },
-  bannerUrgent: { backgroundColor: colors.red, borderColor: colors.red },
-  bannerBar: { width: 4, alignSelf: 'stretch' },
-  bannerText: { flex: 1, color: colors.text, fontSize: type.body, fontWeight: type.bold, paddingVertical: space.m },
-});
+  bannerUrgent: { backgroundColor: c.red },
+  bannerBar: { width: 10, height: 10, borderRadius: 5 },
+  bannerText: { flex: 1, color: c.text, fontSize: type.body, fontFamily: font.bold, paddingVertical: space.m },
+}));

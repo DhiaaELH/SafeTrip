@@ -1,19 +1,20 @@
 // Manual SOS (rule RG5). 5 seconds to cancel an accidental press (UC4 alternative 1a),
 // then the trusted contacts are alerted with the last known position.
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import AlertActions from '../../components/AlertActions';
 import { Button, Icon, Num, Screen, Txt } from '../../components/ui';
 import { useI18n } from '../../lib/i18n';
 import { useTrip } from '../../lib/tracking';
-import { colors, space } from '../../lib/theme';
+import { colors, makeStyles, space } from '../../lib/theme';
 
 const CANCEL_SECONDS = 5;
 const close = () => (router.canGoBack() ? router.back() : router.replace('/trip'));
 
 export default function Sos() {
+  const styles = useStyles();
   const { t, errorText } = useI18n();
   const { live, sos, resolve } = useTrip();
   const [left, setLeft] = useState(CANCEL_SECONDS);
@@ -76,8 +77,8 @@ export default function Sos() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   center: { alignItems: 'center', justifyContent: 'center', gap: space.xl },
-  count: { width: 200, height: 200, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', borderWidth: 8, borderColor: 'rgba(239,68,68,0.35)' },
-  icon: { width: 96, height: 96, borderWidth: 2, borderColor: colors.red, backgroundColor: colors.redSoft, alignItems: 'center', justifyContent: 'center' },
-});
+  count: { width: 200, height: 200, borderRadius: 100, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', borderWidth: 12, borderColor: colors.redSoft },
+  icon: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.redSoft, alignItems: 'center', justifyContent: 'center' },
+}));

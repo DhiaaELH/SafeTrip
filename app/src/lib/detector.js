@@ -12,10 +12,17 @@ const ARRIVAL_M = 50;
 const DETOUR_CONFIRMATIONS = 3; // 3 positions in a row (~15 s) before flagging a detour
 const SNOOZE_MS = 10 * 60e3; // after "I'm OK", don't ask again for the same thing for 10 min
 
+// Possible theft: moving much faster than the chosen travel mode allows
+// (e.g. walking but going 40 km/h means the phone may be in a vehicle with someone else).
+export const MAX_SPEED_KMH = { pied: 20, velo: 45, voiture: 150 };
+const SPEED_CONFIRMATIONS = 3; // 3 fast positions in a row (~15 s)
+
 export function createDetector(rules = DEFAULT_RULES) {
   let anchor = null; // last place where we started being still
   let offRoute = 0;
-  const snoozed = { DETOUR: 0, ARRET: 0, RETARD: 0 };
+  let fast = 0;
+  let prev = null;
+  const snoozed = { DETOUR: 0, ARRET: 0, RETARD: 0, VITESSE: 0 };
 
   return {
     // Returns { arrived } or { anomaly: { type, value } } or {}.
@@ -24,6 +31,20 @@ export function createDetector(rules = DEFAULT_RULES) {
       const dest = trip.dest;
       const toDest = distance(pos, dest);
       if (toDest <= Math.max(ARRIVAL_M, Math.min(pos.acc || 0, 80))) return { arrived: true };
+
+      // Speed: from the GPS, or computed from the previous position.
+      // (Skipped for re-checks of an old position: `stale`.)
+      if (!pos.stale) {
+        let kmh = pos.speed != null && pos.speed >= 0 ? pos.speed * 3.6 : null;
+        if (kmh == null && prev && now > prev.at) kmh = (distance(pos, prev) / ((now - prev.at) / 1000)) * 3.6;
+        prev = { ...pos, at: now };
+        const limit = MAX_SPEED_KMH[trip.mode] || MAX_SPEED_KMH.pied;
+        fast = kmh != null && kmh > limit ? fast + 1 : 0;
+        if (fast >= SPEED_CONFIRMATIONS && now > snoozed.VITESSE) {
+          fast = 0;
+          return { anomaly: { type: 'VITESSE', value: Math.round(kmh) } };
+        }
+      }
 
       // Detour: far from the planned route several times in a row.
       const off = distanceToRoute(pos, trip.route);
@@ -53,6 +74,7 @@ export function createDetector(rules = DEFAULT_RULES) {
       if (snoozed[type] != null) snoozed[type] = now + SNOOZE_MS;
       if (type === 'ARRET') anchor = null;
       if (type === 'DETOUR') offRoute = 0;
+      if (type === 'VITESSE') fast = 0;
     },
   };
 }

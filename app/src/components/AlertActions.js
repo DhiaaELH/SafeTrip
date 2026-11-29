@@ -5,9 +5,10 @@ import { Linking, View } from 'react-native';
 import { Button, Card, Divider, Icon, Row, Txt } from './ui';
 import { EMERGENCY_NUMBER } from '../lib/config';
 import { useI18n } from '../lib/i18n';
-import { colors, space } from '../lib/theme';
+import { colors, space, useTheme } from '../lib/theme';
 
 export default function AlertActions({ trip, onSafe }) {
+  useTheme();
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
 

@@ -638,8 +638,8 @@ app.post(
   wrap((req, res) => {
     const t = ownTrip(req);
     if (t.status !== 'EN_COURS') fail(409, 'trajet_non_actif');
-    const type = str(req.body.type, { max: 10, required: true });
-    if (!['DETOUR', 'ARRET', 'RETARD'].includes(type)) fail(400, 'type_invalide');
+    const type = str(req.body.type, { max: 12, required: true });
+    if (!['DETOUR', 'ARRET', 'RETARD', 'VITESSE'].includes(type)) fail(400, 'type_invalide');
     const existing = openAnomaly(t.id);
     if (existing) return res.json({ anomaly: existing });
     const t0 = now();

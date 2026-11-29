@@ -1,15 +1,16 @@
 // The end of the trip: a small celebration and a summary (Peak-End rule).
 import { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Button, Icon, Num, Row, Screen, Txt } from '../../components/ui';
 import { fmtDistance, fmtDuration } from '../../lib/geo';
 import { useI18n } from '../../lib/i18n';
 import { useTrip } from '../../lib/tracking';
-import { colors, space } from '../../lib/theme';
+import { colors, makeStyles, radius, space } from '../../lib/theme';
 
 export default function Arrived() {
+  const styles = useStyles();
   const { t } = useI18n();
   const { lastEnded } = useTrip();
   const scale = useRef(new Animated.Value(0.6)).current;
@@ -31,7 +32,7 @@ export default function Arrived() {
       footer={<Button title={t.backHome} icon="home" onPress={() => router.replace('/')} />}>
       <Animated.View style={[styles.badge, { transform: [{ scale }] }]}>
         <View style={styles.glow} />
-        <Icon name="check" size={56} color={colors.green} />
+        <Icon name="check" size={56} color={colors.white} />
       </Animated.View>
       <Animated.View style={{ opacity: fade, alignItems: 'center', gap: space.m }}>
         <Txt size="hero" bold center>{!trip || trip.end_reason === 'ARRIVE' ? t.arrivedTitle : t.tripEndedTitle}</Txt>
@@ -54,10 +55,10 @@ export default function Arrived() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   center: { alignItems: 'center', justifyContent: 'center', gap: space.xl },
-  badge: { width: 120, height: 120, borderWidth: 3, borderColor: colors.green, backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' },
-  glow: { position: 'absolute', width: 168, height: 168, backgroundColor: colors.green, opacity: 0.08 },
-  stats: { marginTop: space.l, backgroundColor: colors.line, borderWidth: 1, borderColor: colors.line, alignSelf: 'stretch' },
-  stat: { flex: 1, backgroundColor: colors.surface, padding: space.l, gap: space.xs },
-});
+  badge: { width: 120, height: 120, borderRadius: 60, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  glow: { position: 'absolute', width: 180, height: 180, borderRadius: 90, backgroundColor: colors.green, opacity: 0.15 },
+  stats: { marginTop: space.l, alignSelf: 'stretch' },
+  stat: { flex: 1, backgroundColor: colors.surface, padding: space.l, gap: space.xs, borderRadius: radius.l },
+}));

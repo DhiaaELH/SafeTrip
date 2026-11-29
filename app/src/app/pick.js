@@ -9,11 +9,12 @@ import { Button, Card, Divider, Icon, Input, ListItem, Row, Txt } from '../compo
 import { get } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { deliverPick } from '../lib/picker';
-import { colors, space } from '../lib/theme';
+import { colors, makeStyles, radius, space } from '../lib/theme';
 
 const PIN_H = 44;
 
 export default function Pick() {
+  const styles = useStyles();
   const { kind, lat, lng } = useLocalSearchParams();
   const { t, row } = useI18n();
   const insets = useSafeAreaInsets();
@@ -198,14 +199,14 @@ export default function Pick() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   pinWrap: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   // Shift up by the pin height so the stem's bottom sits on the exact center.
   pinHead: {
     marginTop: -PIN_H,
     width: 30,
     height: 30,
-    borderRadius: 15, // map pins are the only round elements
+    borderRadius: 15,
     backgroundColor: colors.red,
     borderWidth: 3,
     borderColor: colors.white,
@@ -216,9 +217,9 @@ const styles = StyleSheet.create({
   pinDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.white },
   pinStem: { width: 3, height: PIN_H - 30, backgroundColor: colors.white },
   pinShadow: { position: 'absolute', top: '50%', marginTop: -2, width: 10, height: 4, borderRadius: 5, backgroundColor: 'rgba(0,0,0,0.45)' },
-  top: { position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: space.l, paddingBottom: space.m, backgroundColor: colors.overlay, borderBottomWidth: 1, borderBottomColor: colors.line },
-  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.l, gap: space.m, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
-  placeIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  top: { position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: space.l, paddingBottom: space.m, backgroundColor: colors.overlay, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
+  back: { width: 44, height: 44, borderRadius: radius.m, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.l, gap: space.m, backgroundColor: colors.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
+  placeIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   linkRow: { alignItems: 'center', gap: space.s, minHeight: 32 },
-});
+}));

@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { Button, ErrorBox, Icon, Input, Row, Screen, Segmented, Txt } from '../components/ui';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../lib/auth';
 import { LANGS, useI18n } from '../lib/i18n';
-import { colors, space } from '../lib/theme';
+import { colors, glow, makeStyles, radius, space } from '../lib/theme';
 
 // Mock accounts created on the server for testing (password for all: SafeTrip2026).
 const TEST_ACCOUNTS = ['amira', 'sana', 'yassine'];
 
 export default function Login() {
+  const styles = useStyles();
   const { t, lang, setLang, errorText } = useI18n();
   const { login, register } = useAuth();
   const [mode, setMode] = useState('login');
@@ -63,9 +65,9 @@ export default function Login() {
           ))}
         </Row>
 
-        <View style={styles.logo}>
-          <Icon name="shield" size={32} color={colors.blue} />
-        </View>
+        <LinearGradient colors={[colors.violet, colors.violet2]} style={[styles.logo, glow(colors.violet)]}>
+          <Icon name="shield" size={30} color={colors.white} />
+        </LinearGradient>
         <Txt size="hero" bold style={{ marginTop: space.xl }}>
           {t.welcomeTitle}
         </Txt>
@@ -144,9 +146,9 @@ export default function Login() {
   );
 }
 
-const styles = StyleSheet.create({
-  logo: { width: 64, height: 64, backgroundColor: colors.blueSoft, borderWidth: 1, borderColor: colors.blue + '59', alignItems: 'center', justifyContent: 'center' },
-  lang: { paddingHorizontal: space.m, height: 32, justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' },
-  testChip: { height: 40, paddingHorizontal: space.l, justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderStyle: 'dashed' },
-  langOn: { borderColor: colors.line, backgroundColor: colors.surface },
-});
+const useStyles = makeStyles((colors) => ({
+  logo: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  lang: { paddingHorizontal: space.m, height: 32, borderRadius: radius.pill, justifyContent: 'center' },
+  testChip: { height: 40, paddingHorizontal: space.l, borderRadius: radius.pill, justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderStyle: 'dashed' },
+  langOn: { backgroundColor: colors.surface },
+}));

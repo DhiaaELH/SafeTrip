@@ -4,9 +4,10 @@
 
 const USER_AGENT = 'SafeTrip/1.0 (student project)';
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
-// FOSSGIS routing servers: separate profiles for walking and driving.
+// FOSSGIS routing servers: separate profiles for walking, cycling and driving.
 const ROUTERS = {
   foot: 'https://routing.openstreetmap.de/routed-foot',
+  bike: 'https://routing.openstreetmap.de/routed-bike',
   car: 'https://routing.openstreetmap.de/routed-car',
 };
 
@@ -75,8 +76,10 @@ async function reverse(lat, lng) {
   return out;
 }
 
-// Travel modes offered in the app: on foot or by car.
-const MODE_PROFILE = { pied: 'foot', voiture: 'car' };
+// Travel modes offered in the app: on foot, bicycle, car / motorcycle.
+const MODE_PROFILE = { pied: 'foot', velo: 'bike', voiture: 'car' };
+// Keep cycling times realistic for a city: between 10 and 20 km/h on average.
+const BIKE_KMH = { min: 10, max: 20 };
 
 async function route(from, to, mode) {
   const profile = MODE_PROFILE[mode] || 'foot';
@@ -99,6 +102,11 @@ async function route(from, to, mode) {
       duration_s: r.duration,
     };
     store(key, base, 3600e3);
+  }
+  if (profile === 'bike' && base.duration_s > 0) {
+    const kmh = (base.distance_m / base.duration_s) * 3.6;
+    const clamped = Math.min(BIKE_KMH.max, Math.max(BIKE_KMH.min, kmh));
+    return { ...base, duration_s: (base.distance_m / clamped) * 3.6 };
   }
   return base;
 }

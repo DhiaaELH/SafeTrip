@@ -4,11 +4,12 @@ import { router } from 'expo-router';
 import { Badge, Card, Empty, Header, Icon, Num, Row, Screen, Section, Segmented, Txt } from '../../components/ui';
 import { fmtDistance } from '../../lib/geo';
 import { useI18n } from '../../lib/i18n';
-import { colors, space } from '../../lib/theme';
+import { colors, space, useTheme } from '../../lib/theme';
 import { useData } from '../../lib/useData';
 import { tripBadge } from '../../lib/format';
 
 export default function History() {
+  useTheme();
   const { t, time, date } = useI18n();
   const { data, loading } = useData('/trips');
   const [filter, setFilter] = useState('all');

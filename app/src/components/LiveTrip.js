@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import MapView from './MapView';
 import { Badge, Button, Card, ErrorBox, Header, Icon, Num, Row, Screen, Txt } from './ui';
 import { fmtDistance, nearestIndex, remainingDistance } from '../lib/geo';
 import { useI18n } from '../lib/i18n';
 import { useTrip } from '../lib/tracking';
-import { colors, safetyColor, space } from '../lib/theme';
+import { colors, makeStyles, radius, safetyColor, space } from '../lib/theme';
 
 export default function LiveTrip() {
+  const styles = useStyles();
   const { t, time, row, ago } = useI18n();
   const { live, lastPos, online, weakGps, demo, endTrip, extend, resolve, simulate, reassure, simulating, setSimulating } = useTrip();
   const [reassured, setReassured] = useState(false);
@@ -163,9 +164,9 @@ export default function LiveTrip() {
               variant={simulating ? 'secondary' : 'soft'}
               onPress={() => setSimulating(!simulating)}
             />
-            <Row gap={space.s}>
-              {['DETOUR', 'ARRET', 'RETARD'].map((k) => (
-                <Button key={k} title={t.anomalyShort[k]} variant="ghost" style={{ flex: 1, paddingHorizontal: space.s }} onPress={() => simulate(k)} />
+            <Row gap={space.s} wrap>
+              {['DETOUR', 'ARRET', 'RETARD', 'VITESSE'].map((k) => (
+                <Button key={k} title={t.anomalyShort[k]} variant="ghost" style={{ flexBasis: '47%', flexGrow: 1 }} onPress={() => simulate(k)} />
               ))}
             </Row>
           </Card>
@@ -183,11 +184,11 @@ export default function LiveTrip() {
   );
 }
 
-const styles = StyleSheet.create({
-  mapBanner: { position: 'absolute', left: space.l, right: space.l, top: space.l, padding: space.m, backgroundColor: colors.overlay, borderWidth: 1, borderColor: colors.orange },
-  grid: { gap: 1, backgroundColor: colors.line, borderWidth: 1, borderColor: colors.line },
-  cell: { backgroundColor: colors.surface, padding: space.l, gap: space.xs },
-  action: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, backgroundColor: colors.surface },
-  sos: { minHeight: 72, alignItems: 'center', gap: space.l, paddingHorizontal: space.l, backgroundColor: colors.red },
-  sosIcon: { width: 44, height: 44, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
-});
+const useStyles = makeStyles((colors) => ({
+  mapBanner: { position: 'absolute', left: space.l, right: space.l, top: space.l, padding: space.m, borderRadius: radius.m, backgroundColor: colors.overlay },
+  grid: { gap: space.s },
+  cell: { backgroundColor: colors.surface, padding: space.l, gap: space.xs, borderRadius: radius.l },
+  action: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, backgroundColor: colors.surface2, borderRadius: radius.m },
+  sos: { minHeight: 72, alignItems: 'center', gap: space.l, paddingHorizontal: space.l, borderRadius: radius.l, borderTopLeftRadius: radius.notch, backgroundColor: colors.red },
+  sosIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },
+}));

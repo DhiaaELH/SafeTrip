@@ -3,10 +3,11 @@ import { router } from 'expo-router';
 import { Button, ErrorBox, Header, Input, Screen } from '../../components/ui';
 import { post } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
-import { space } from '../../lib/theme';
+import { space, useTheme } from '../../lib/theme';
 import { View } from 'react-native';
 
 export default function NewContact() {
+  useTheme();
   const { t, errorText } = useI18n();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');

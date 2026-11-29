@@ -1,18 +1,20 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Pressable, Switch, View } from 'react-native';
 import * as Location from 'expo-location';
-import { Button, Card, Divider, ErrorBox, Header, Icon, Input, Row, Screen, Section, Txt } from '../components/ui';
-import { patch, post } from '../lib/api';
-import { useAuth } from '../lib/auth';
-import { API_URL } from '../lib/config';
-import { LANGS, useI18n } from '../lib/i18n';
-import { useTrip } from '../lib/tracking';
-import { colors, setThemePref, space, themePref } from '../lib/theme';
+import { Button, Card, Divider, ErrorBox, Header, IconTile, Input, Row, Screen, Section, Segmented, Txt } from '../../components/ui';
+import { patch, post } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { API_URL } from '../../lib/config';
+import { LANGS, useI18n } from '../../lib/i18n';
+import { useTrip } from '../../lib/tracking';
+import { colors, makeStyles, space, useTheme } from '../../lib/theme';
 
 export default function Settings() {
   const { t, lang, setLang, errorText } = useI18n();
   const { user, logout, updateUser } = useAuth();
   const { demo, setDemo, lastPos } = useTrip();
+  const { pref: themePref, setPref: setThemePref } = useTheme();
+  const styles = useStyles();
   const [scenarioMsg, setScenarioMsg] = useState(null);
   const [scenarioBusy, setScenarioBusy] = useState(null);
   const isTestAccount = (user?.email || '').endsWith('@safetrip.test');
@@ -71,7 +73,7 @@ export default function Settings() {
   const changed = name.trim() !== (user?.name || '') || phone.trim() !== (user?.phone || '');
 
   return (
-    <Screen header={<Header title={t.settings} back />}>
+    <Screen tabs header={<Header title={t.settings} />}>
       <Section title={t.profile} style={{ marginTop: space.s }}>
         <Input label={t.name} value={name} onChangeText={setName} icon="user" />
         <Input label={t.phone} value={phone} onChangeText={setPhone} keyboardType="phone-pad" icon="phone" hint={t.phoneHint} />
@@ -81,43 +83,18 @@ export default function Settings() {
       </Section>
 
       <Section title={t.language}>
-        <Card padded={false}>
-          {LANGS.map((l, i) => (
-            <View key={l.code}>
-              {i > 0 && <Divider />}
-              <Pressable onPress={() => setLang(l.code)} style={styles.option} accessibilityRole="radio" accessibilityState={{ selected: lang === l.code }}>
-                <Row>
-                  <Txt bold color={colors.text} style={{ flex: 1 }}>{l.label}</Txt>
-                  <View style={[styles.radio, lang === l.code && styles.radioOn]}>{lang === l.code && <View style={styles.radioDot} />}</View>
-                </Row>
-              </Pressable>
-            </View>
-          ))}
-        </Card>
+        <Segmented value={lang} onChange={setLang} options={LANGS.map((l) => ({ value: l.code, label: l.label }))} />
       </Section>
 
       <Section title={t.appearance}>
-        <Card padded={false}>
-          {THEMES.map((th, i) => (
-            <View key={th.code}>
-              {i > 0 && <Divider />}
-              <Pressable onPress={() => th.code !== themePref && setThemePref(th.code)} style={styles.option} accessibilityRole="radio" accessibilityState={{ selected: themePref === th.code }}>
-                <Row>
-                  <Txt bold color={colors.text} style={{ flex: 1 }}>{th.label}</Txt>
-                  <View style={[styles.radio, themePref === th.code && styles.radioOn]}>{themePref === th.code && <View style={styles.radioDot} />}</View>
-                </Row>
-              </Pressable>
-            </View>
-          ))}
-        </Card>
-        <Txt size="small" color={colors.textFaint}>{t.themeNote}</Txt>
+        <Segmented value={themePref} onChange={setThemePref} options={THEMES.map((th) => ({ value: th.code, label: th.label }))} />
       </Section>
 
       <Section title={t.demoMode}>
         <Card>
           <Row>
             <Txt size="small" style={{ flex: 1 }}>{t.demoModeSub}</Txt>
-            <Switch value={demo} onValueChange={setDemo} trackColor={{ true: colors.blue, false: colors.line }} thumbColor={colors.white} />
+            <Switch value={demo} onValueChange={setDemo} trackColor={{ true: colors.violet, false: colors.surface2 }} thumbColor={colors.white} />
           </Row>
         </Card>
       </Section>
@@ -131,12 +108,12 @@ export default function Settings() {
                 {i > 0 && <Divider />}
                 <Pressable onPress={() => runScenario(id)} style={styles.scenario} disabled={!!scenarioBusy} accessibilityRole="button">
                   <Row>
-                    <Icon name={id === 'sana_demande' ? 'message-circle' : 'play-circle'} color={colors.blue} />
+                    <IconTile name={id === 'sana_demande' ? 'message-circle' : 'play'} color={id === 'sos' ? colors.red : id === 'sana_demande' ? colors.pink : colors.blue} size={40} />
                     <View style={{ flex: 1 }}>
                       <Txt bold color={colors.text}>{t.scenario[id].title}</Txt>
                       <Txt size="small">{t.scenario[id].sub}</Txt>
                     </View>
-                    {scenarioBusy === id ? <Txt size="small">…</Txt> : <Icon name="chevron-right" color={colors.textFaint} />}
+                    {scenarioBusy === id ? <Txt size="small">…</Txt> : null}
                   </Row>
                 </Pressable>
               </View>
@@ -154,7 +131,7 @@ export default function Settings() {
       <Section title={t.about}>
         <Card style={{ gap: space.s }}>
           <Row gap={space.s}>
-            <Icon name="info" size={16} color={colors.orange} />
+            <IconTile name="info" color={colors.orange} size={32} />
             <Txt size="small" bold color={colors.text}>{t.limitsTitle}</Txt>
           </Row>
           <Txt size="small">{t.limitsText}</Txt>
@@ -167,10 +144,6 @@ export default function Settings() {
   );
 }
 
-const styles = StyleSheet.create({
-  option: { minHeight: 56, justifyContent: 'center', paddingHorizontal: space.l },
+const useStyles = makeStyles(() => ({
   scenario: { minHeight: 64, justifyContent: 'center', paddingHorizontal: space.l, paddingVertical: space.m },
-  radio: { width: 22, height: 22, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  radioOn: { borderColor: colors.blue },
-  radioDot: { width: 10, height: 10, backgroundColor: colors.blue },
-});
+}));

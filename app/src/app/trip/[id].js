@@ -1,15 +1,16 @@
 // Details of a past trip: map, timeline of checks and alerts, shareable safety log.
-import { Share, StyleSheet, View } from 'react-native';
+import { Share, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import MapView from '../../components/MapView';
 import { Badge, Button, Card, Header, Icon, Num, Row, Screen, Section, Txt } from '../../components/ui';
 import { fmtDistance } from '../../lib/geo';
 import { useI18n } from '../../lib/i18n';
-import { colors, space } from '../../lib/theme';
+import { colors, makeStyles, space } from '../../lib/theme';
 import { useData } from '../../lib/useData';
 import { tripBadge } from '../../lib/format';
 
 export default function TripDetail() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams();
   const { t, time, date, row } = useI18n();
   const { data } = useData(`/trips/${id}`);
@@ -92,9 +93,9 @@ export default function TripDetail() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   event: { gap: space.m },
-  rail: { alignItems: 'center', width: 28 },
-  dot: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-  line: { flex: 1, width: 2, backgroundColor: colors.line, marginTop: space.xs },
-});
+  rail: { alignItems: 'center', width: 32 },
+  dot: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  line: { flex: 1, width: 2, borderRadius: 1, backgroundColor: colors.line, marginTop: space.xs },
+}));

@@ -1,18 +1,19 @@
 // "Êtes-vous en sécurité ?" — shown when something unusual is detected.
 // 60 s to answer before the trusted contacts are alerted (rules RG3/RG4).
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import AlertActions from '../../components/AlertActions';
 import { Button, Icon, Num, Screen, Txt } from '../../components/ui';
 import { useI18n } from '../../lib/i18n';
 import { useTrip } from '../../lib/tracking';
-import { colors, space } from '../../lib/theme';
+import { colors, makeStyles, radius, space } from '../../lib/theme';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/trip'));
 
 export default function Check() {
+  const styles = useStyles();
   const { t, errorText } = useI18n();
   const { live, respond, resolve, refresh, setCheckOpen } = useTrip();
   const [anomaly, setAnomaly] = useState(live?.anomaly || null);
@@ -130,8 +131,11 @@ export default function Check() {
       }
     >
       <View style={styles.reason}>
-        <Icon name="alert-triangle" color={colors.orange} />
-        <Txt bold color={colors.text} style={{ flex: 1 }}>{anomaly ? t[`anomaly${anomaly.type}`] : ''}</Txt>
+        <Icon name={anomaly?.type === 'VITESSE' ? 'zap' : 'alert-triangle'} color={colors.orange} />
+        <View style={{ flex: 1 }}>
+          <Txt bold color={colors.text}>{anomaly ? t[`anomaly${anomaly.type}`] : ''}</Txt>
+          {anomaly?.type === 'VITESSE' && anomaly.value ? <Txt size="small">{t.speedHint(Math.round(anomaly.value))}</Txt> : null}
+        </View>
       </View>
 
       <View style={styles.counter}>
@@ -149,11 +153,11 @@ export default function Check() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   center: { alignItems: 'center', justifyContent: 'center', gap: space.m },
-  bigIcon: { width: 96, height: 96, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  reason: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.l, backgroundColor: colors.orangeSoft, borderWidth: 1, borderColor: colors.orange + '66', marginTop: space.l },
-  counter: { marginTop: space.xxl, alignItems: 'center', padding: space.xl, borderWidth: 2, borderColor: colors.line, backgroundColor: colors.surface },
-  track: { alignSelf: 'stretch', height: 8, backgroundColor: colors.surface2, marginTop: space.l },
-  bar: { height: 8 },
-});
+  bigIcon: { width: 96, height: 96, borderRadius: 48, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  reason: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.l, borderRadius: radius.l, backgroundColor: colors.orangeSoft, marginTop: space.l },
+  counter: { marginTop: space.xxl, alignItems: 'center', padding: space.xl, borderRadius: radius.xl, borderTopLeftRadius: radius.notch, backgroundColor: colors.surface },
+  track: { alignSelf: 'stretch', height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: colors.surface2, marginTop: space.l },
+  bar: { height: 10, borderRadius: 5 },
+}));

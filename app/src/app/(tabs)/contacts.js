@@ -4,12 +4,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Badge, Button, Card, Divider, Empty, Header, IconButton, ListItem, Row, Screen, Section, Segmented, Txt } from '../../components/ui';
 import { del, post } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
-import { colors, safetyColor, space } from '../../lib/theme';
+import { colors, safetyColor, space, useTheme } from '../../lib/theme';
 import { useData } from '../../lib/useData';
 
 const STATUS_COLOR = { EN_ATTENTE: colors.orange, ACCEPTEE: colors.green, REFUSEE: colors.red, SANS_COMPTE: colors.blue };
 
 export default function Contacts() {
+  useTheme();
   const { t, time } = useI18n();
   const params = useLocalSearchParams();
   const [view, setView] = useState(params.view === 'follow' ? 'follow' : 'mine');

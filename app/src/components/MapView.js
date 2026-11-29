@@ -4,15 +4,16 @@
 // - Zoom buttons, re-center, and a full-screen mode.
 // - "picker" mode: the map reports its center so a pin in the middle can select a place.
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { Icon } from './ui';
 import { LEAFLET_CSS, LEAFLET_JS } from './leafletAssets';
 import { API_URL } from '../lib/config';
-import { colors, isDark, space } from '../lib/theme';
+import { colors, makeStyles, radius, space, useTheme } from '../lib/theme';
 
-const MAP_BG = isDark ? '#1b2230' : '#e8edf2';
+// The map always uses the light OpenStreetMap style, whatever the app theme.
+const MAP_BG = '#e8edf2';
 
 const safe = (s) => s.replace(/<\/(script|style)/gi, '<\\/$1');
 
@@ -22,8 +23,7 @@ const buildHtml = (init) => `<!doctype html><html><head>
 <style>
 html,body,#m{margin:0;height:100%;background:${MAP_BG}}
 .leaflet-container{background:${MAP_BG}}
-${isDark ? '.leaflet-tile-pane{filter:invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%)}' : ''}
-.leaflet-control-attribution{font-size:9px;background:${isDark ? 'rgba(11,15,23,.7)' : 'rgba(255,255,255,.8)'}!important;color:#888;border-radius:0}
+.leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.8)!important;color:#777;border-radius:8px 0 0 0}
 .leaflet-control-attribution a{color:#888}
 /* Map pins: circles that pop in; live ones pulse. */
 .pin{position:relative}
@@ -98,29 +98,30 @@ post({ type: 'ready' });
 </script></body></html>`;
 
 function MapControls({ onZoom, onRecenter, onExpand, onClose, expanded, top = space.m }) {
+  const styles = useStyles();
   return (
     <View style={[styles.controls, { top }]} pointerEvents="box-none">
       {onClose ? (
         <Pressable style={styles.ctrl} onPress={onClose} accessibilityLabel="close" hitSlop={4}>
-          <Icon name="x" size={20} />
+          <Icon name="x" size={20} color="#17162A" />
         </Pressable>
       ) : onExpand ? (
         <Pressable style={styles.ctrl} onPress={onExpand} accessibilityLabel="fullscreen" hitSlop={4}>
-          <Icon name={expanded ? 'minimize-2' : 'maximize-2'} size={18} />
+          <Icon name={expanded ? 'minimize-2' : 'maximize-2'} size={18} color="#17162A" />
         </Pressable>
       ) : null}
       <View style={styles.ctrlGroup}>
         <Pressable style={[styles.ctrl, styles.ctrlInGroup]} onPress={() => onZoom(1)} accessibilityLabel="zoom in" hitSlop={2}>
-          <Icon name="plus" size={20} />
+          <Icon name="plus" size={20} color="#17162A" />
         </Pressable>
         <View style={styles.ctrlSep} />
         <Pressable style={[styles.ctrl, styles.ctrlInGroup]} onPress={() => onZoom(-1)} accessibilityLabel="zoom out" hitSlop={2}>
-          <Icon name="minus" size={20} />
+          <Icon name="minus" size={20} color="#17162A" />
         </Pressable>
       </View>
       {onRecenter ? (
         <Pressable style={styles.ctrl} onPress={onRecenter} accessibilityLabel="recenter" hitSlop={4}>
-          <Icon name="crosshair" size={18} />
+          <Icon name="crosshair" size={18} color="#17162A" />
         </Pressable>
       ) : null}
     </View>
@@ -132,6 +133,8 @@ const MapView = forwardRef(function MapView(
   ref,
 ) {
   const web = useRef(null);
+  const styles = useStyles();
+  useTheme();
   const [ready, setReady] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const insets = useSafeAreaInsets();
@@ -218,10 +221,11 @@ const MapView = forwardRef(function MapView(
 
 // In full screen the inner map has its own zoom buttons; we add a close button above them.
 function FullscreenControls({ insetTop, onClose }) {
+  const styles = useStyles();
   return (
     <View style={[styles.controls, { top: insetTop + space.m }]} pointerEvents="box-none">
       <Pressable style={[styles.ctrl, styles.ctrlBig]} onPress={onClose} accessibilityLabel="close" hitSlop={4}>
-        <Icon name="minimize-2" size={20} />
+        <Icon name="minimize-2" size={20} color="#17162A" />
       </Pressable>
     </View>
   );
@@ -229,21 +233,26 @@ function FullscreenControls({ insetTop, onClose }) {
 
 export default MapView;
 
-const styles = StyleSheet.create({
+// Map controls are white (the map is always light).
+const useStyles = makeStyles(() => ({
   wrap: { overflow: 'hidden', backgroundColor: MAP_BG },
   web: { flex: 1, backgroundColor: MAP_BG },
   controls: { position: 'absolute', right: space.m, gap: space.s, alignItems: 'flex-end' },
-  ctrlGroup: { backgroundColor: colors.overlay, borderWidth: 1, borderColor: colors.line },
+  ctrlGroup: { backgroundColor: '#FFFFFF', borderRadius: radius.m, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
   ctrl: {
-    width: 44,
-    height: 44,
+    width: 42,
+    height: 42,
+    borderRadius: radius.m,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.overlay,
-    borderWidth: 1,
-    borderColor: colors.line,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
   },
   ctrlBig: { width: 48, height: 48 },
-  ctrlInGroup: { borderWidth: 0 },
-  ctrlSep: { height: 1, backgroundColor: colors.line },
-});
+  ctrlInGroup: { borderRadius: 0, elevation: 0, shadowOpacity: 0 },
+  ctrlSep: { height: 1, backgroundColor: '#ECEBF3' },
+}));

@@ -140,6 +140,7 @@ const VARIANTS = () => ({
   secondary: { bg: colors.surface2, fg: colors.text },
   ghost: { bg: 'transparent', fg: colors.text, border: colors.line },
   soft: { bg: tint(colors.violet, 0.14), fg: colors.violet },
+  light: { bg: '#FFFFFF', fg: '#4B1DB0' }, // on photos / colored backgrounds
 });
 
 export function Button({ title, sub, onPress, variant = 'primary', icon, loading, disabled, big, style, iconRight }) {

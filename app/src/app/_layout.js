@@ -2,7 +2,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, Poppins_400Regular, Poppins_600SemiBold } from '@expo-google-fonts/poppins';
+import { useFonts, Poppins_400Regular, Poppins_600SemiBold, Poppins_700Bold_Italic } from '@expo-google-fonts/poppins';
 import { I18nProvider } from '../lib/i18n';
 import { AuthProvider, useAuth } from '../lib/auth';
 import { NotificationsProvider } from '../lib/notify';
@@ -41,7 +41,7 @@ function AccountSync() {
 function RootStack() {
   const { user, ready } = useAuth();
   const { isDark } = useTheme();
-  const [fontsLoaded] = useFonts({ Poppins_400Regular, Poppins_600SemiBold });
+  const [fontsLoaded] = useFonts({ Poppins_400Regular, Poppins_600SemiBold, Poppins_700Bold_Italic }); // bold italic: login wordmark only
   if (!ready || !fontsLoaded) return <Splash />;
   return (
     <NotificationsProvider>

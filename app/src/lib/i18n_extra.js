@@ -27,6 +27,19 @@ export const EXTRA = {
     emergency: 'Urgence',
     emergencySub: 'Les gestes et les numéros qui comptent, même sans internet.',
     emergencyNoLogin: 'Urgence (sans compte)',
+    loginPage: {
+      tagline: 'Voyagez en toute sécurité',
+      features: { walk: 'À pied', car: 'En voiture', theft: 'Anti-braquage', firstaid: 'Premiers secours' },
+      featureSub: {
+        walk: 'Vos proches suivent votre trajet à pied, en direct.',
+        car: 'Détection d’accident et d’arrêt inhabituel en voiture.',
+        theft: 'Un code secret envoie une alerte silencieuse si on vous force.',
+      },
+      registerCta: 'Inscrivez-vous',
+      loginCta: 'Connectez-vous',
+      showPassword: 'Afficher le mot de passe',
+      hidePassword: 'Masquer le mot de passe',
+    },
     hub: {
       guide: 'Premiers secours',
       cpr: 'Coach massage cardiaque',
@@ -299,6 +312,19 @@ export const EXTRA = {
     emergency: 'طوارئ',
     emergencySub: 'الإسعافات والأرقام المهمة، حتى بدون إنترنت.',
     emergencyNoLogin: 'طوارئ (بدون حساب)',
+    loginPage: {
+      tagline: 'سافر بأمان تام',
+      features: { walk: 'مشياً', car: 'بالسيارة', theft: 'ضد السرقة', firstaid: 'إسعافات أولية' },
+      featureSub: {
+        walk: 'يتابع أحباؤك رحلتك مشياً مباشرة.',
+        car: 'كشف الحوادث والتوقف غير العادي بالسيارة.',
+        theft: 'رمز سري يرسل تنبيهاً صامتاً إذا أُجبرت.',
+      },
+      registerCta: 'أنشئ حساباً',
+      loginCta: 'سجّل الدخول',
+      showPassword: 'إظهار كلمة المرور',
+      hidePassword: 'إخفاء كلمة المرور',
+    },
     hub: {
       guide: 'الإسعافات الأولية',
       cpr: 'مدرب التدليك القلبي',
@@ -571,6 +597,19 @@ export const EXTRA = {
     emergency: 'Emergency',
     emergencySub: 'The actions and numbers that matter, even offline.',
     emergencyNoLogin: 'Emergency (no account)',
+    loginPage: {
+      tagline: 'Travel safely',
+      features: { walk: 'On foot', car: 'By car', theft: 'Anti-theft', firstaid: 'First aid' },
+      featureSub: {
+        walk: 'Your loved ones follow your walk live.',
+        car: 'Crash and unusual stop detection in the car.',
+        theft: 'A secret code sends a silent alert if someone forces you.',
+      },
+      registerCta: 'Sign up',
+      loginCta: 'Log in',
+      showPassword: 'Show password',
+      hidePassword: 'Hide password',
+    },
     hub: {
       guide: 'First aid',
       cpr: 'CPR coach',

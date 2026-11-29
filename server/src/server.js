@@ -1056,6 +1056,9 @@ require('./features').register(app, {
   hashPassword, hooks, PUBLIC_URL, geo, limit,
 });
 
+// ---------- the app itself, for Expo Go (no Expo account needed) ----------
+require('./expoGo').register(app, { DATA_DIR, PUBLIC_URL });
+
 // ---------- test scenarios (mock users) ----------
 if (process.env.ENABLE_TEST_SCENARIOS === '1') require('./demo').register(app, { auth, wrap, fail, PORT });
 

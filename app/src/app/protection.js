@@ -1,7 +1,6 @@
 // "My protection": the account's shield level and what to set up to improve it.
-import { useCallback } from 'react';
 import { Pressable, Switch, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import ShieldBadge from '../components/ShieldBadge';
 import { Button, Card, Divider, Header, Icon, IconTile, Row, Screen, Txt } from '../components/ui';
 import { useI18n } from '../lib/i18n';
@@ -12,7 +11,6 @@ export default function Protection() {
   const s = useStyles();
   const { t, row } = useI18n();
   const p = useProtection();
-  useFocusEffect(useCallback(() => p.reload?.(), [])); // eslint-disable-line react-hooks/exhaustive-deps
   const pct = Math.round((p.score / p.total) * 100);
 
   return (

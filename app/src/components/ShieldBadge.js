@@ -41,7 +41,7 @@ function Aura({ size, id }) {
     });
     return () => { cancelled = true; loop?.stop(); };
   }, [v]);
-  const big = size * 1.45; // a bit wider than the badge so the aura shows around the tall shield
+  const big = size * 1.35; // a bit wider than the badge so the aura shows around the tall shield
   return (
     <Animated.View
       pointerEvents="none"
@@ -57,7 +57,7 @@ function Aura({ size, id }) {
             {AURA.map(([o, c, op]) => <Stop key={o} offset={String(o)} stopColor={c} stopOpacity={op} />)}
           </RadialGradient>
         </Defs>
-        <Ellipse cx={big / 2} cy={big / 2} rx={big * 0.42} ry={big / 2} fill={`url(#a${id})`} />
+        <Ellipse cx={big / 2} cy={big / 2} rx={big * 0.38} ry={big / 2} fill={`url(#a${id})`} />
       </Svg>
     </Animated.View>
   );

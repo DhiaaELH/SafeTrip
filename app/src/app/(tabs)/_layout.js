@@ -43,7 +43,7 @@ function TabBar({ state, navigateToTab, emitter }) {
                   {live ? (
                     <Icon name="navigation" size={26} color={colors.white} />
                   ) : (
-                    <Image source={ROUTE_ICON} style={{ width: 30, height: 30 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+                    <Image source={ROUTE_ICON} style={{ width: 40, height: 40 }} resizeMode="contain" accessibilityIgnoresInvertColors />
                   )}
                 </LinearGradient>
               </Pressable>

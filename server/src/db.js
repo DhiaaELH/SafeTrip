@@ -151,6 +151,9 @@ addColumns('users', [
   'vol_lng REAL',
   'vol_at INTEGER',
 ]);
+// Alerts the traveller "cancelled" with the duress PIN: hidden on their phone (so whoever
+// forces them sees nothing), still open for the trusted contacts.
+addColumns('alerts', ['hidden_from_owner INTEGER NOT NULL DEFAULT 0']);
 
 db.exec(`
 -- Community-reported dangerous places.

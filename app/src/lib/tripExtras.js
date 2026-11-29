@@ -21,7 +21,6 @@ import { startBackgroundTracking, stopBackgroundTracking } from './background';
 
 const ExtrasContext = createContext({});
 
-const G = 9.81;
 const CRASH_G = { velo: 3.5, voiture: 4 }; // violent impact threshold (in g)
 const SHAKE_G = 2.7;
 const FATIGUE_MS = 2 * 3600e3;
@@ -143,7 +142,7 @@ export function TripExtrasProvider({ children }) {
   useEffect(() => {
     if (!prefs.shakeSos || !user) return undefined;
     const hits = [];
-    Accelerometer.setUpdateInterval(80);
+    Accelerometer.setUpdateInterval(50); // same rate as crash detection (one shared sensor setting)
     const sub = Accelerometer.addListener(({ x, y, z }) => {
       if (Math.sqrt(x * x + y * y + z * z) < SHAKE_G) return;
       const now = Date.now();

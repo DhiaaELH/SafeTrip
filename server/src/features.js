@@ -14,7 +14,7 @@ const MEDIA_KINDS = ['plaque', 'audio', 'video', 'photo'];
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/aac': 'aac', 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
 
 function register(app, c) {
-  const { auth, wrap, fail, str, num, lat, lng, all, get, run, tx, now, notify, followerIds, canFollow, ownTrip, hashPassword, hooks, geo } = c;
+  const { auth, wrap, fail, str, num, lat, lng, all, get, run, tx, now, notify, followerIds, canFollow, ownTrip, hashPassword, hooks, geo, limit } = c;
 
   // ---------- medical ID ----------
   const MED_FIELDS = ['blood', 'allergies', 'medications', 'conditions', 'notes', 'emergency_name', 'emergency_phone'];
@@ -91,6 +91,7 @@ function register(app, c) {
     '/geo/places',
     wrap(async (req, res) => {
       // Public: the emergency screens work without an account.
+      limit('geo:' + req.ip, 300, 3600e3);
       const cat = str(req.query.cat, { max: 20, required: true });
       try {
         res.json({ places: await geo.places(lat(req.query.lat), lng(req.query.lng), cat) });
@@ -176,7 +177,9 @@ function register(app, c) {
       const kind = String(req.query.kind || '');
       if (!MEDIA_KINDS.includes(kind)) fail(400, 'type_invalide');
       if (!Buffer.isBuffer(req.body) || !req.body.length) fail(400, 'fichier_vide');
-      const mime = (req.get('content-type') || 'application/octet-stream').split(';')[0];
+      // Only photos, audio and video (no SVG or HTML, which a browser could run as a page).
+      const mime = (req.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!/^(image\/(jpeg|png|webp|heic|heif)|audio\/[\w.+-]+|video\/[\w.+-]+|application\/octet-stream)$/.test(mime)) fail(415, 'type_fichier_refuse');
       const file = `${crypto.randomUUID()}.${EXT[mime] || 'bin'}`;
       fs.writeFileSync(path.join(MEDIA_DIR, file), req.body);
       const r = run(
@@ -204,6 +207,7 @@ function register(app, c) {
       if (!canSeeTrip(req.user.id, t)) fail(403, 'acces_refuse');
       res.type(m.mime);
       res.set('Cache-Control', 'private, max-age=3600');
+      res.set('X-Content-Type-Options', 'nosniff');
       res.sendFile(path.join(MEDIA_DIR, m.file));
     }),
   );
@@ -239,6 +243,7 @@ function register(app, c) {
     auth,
     wrap((req, res) => {
       const t = ownTrip(req);
+      if (t.status !== 'EN_COURS') fail(409, 'trajet_non_actif');
       notify(followerIds(t.id), 'panne', { trip_id: t.id, traveler: req.user.name, lat: num(req.body.lat, { required: false }) ?? t.last_lat, lng: num(req.body.lng, { required: false }) ?? t.last_lng });
       res.json({ ok: true });
     }),

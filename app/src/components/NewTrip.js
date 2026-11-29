@@ -179,7 +179,7 @@ export default function NewTrip({ favId, groupId: initialGroup }) {
       setAcc('tripOptions', options);
       const opts = { ...options, safeRoute: options.safeRoute && mode !== 'voiture', crash: options.crash && mode !== 'pied', plate: options.plate && mode === 'voiture' };
       if (isTimer) {
-        await startTrip({ kind, start, mode: 'pied', duration_min: timerMin, margin_min: 0, options: opts, contact_ids: [...(selected || [])] });
+        await startTrip({ kind, start, dest: { label: `${t.tripKinds.minuterie} · ${timerMin} min` }, mode: 'pied', duration_min: timerMin, margin_min: 0, options: opts, contact_ids: [...(selected || [])] });
       } else {
         await startTrip({ kind, group_id: kind === 'groupe' ? groupId : undefined, dest, start, mode, margin_min: margin, duration_min: customMin || undefined, options: opts, contact_ids: [...(selected || [])] });
       }

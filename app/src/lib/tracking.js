@@ -44,6 +44,7 @@ export function TripProvider({ children }) {
   const checkOpenRef = useRef(false);
   const batteryRef = useRef(null);
   const lastSentRef = useRef(0);
+  const arrivePendingRef = useRef(false); // arrived while offline: retry ending on the next position
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -106,6 +107,7 @@ export function TripProvider({ children }) {
     setLastEnded(null);
     setLastPos(null);
     queueRef.current = [];
+    arrivePendingRef.current = false;
     setQueued(0);
     if (user) refresh();
     else setLive(null);
@@ -131,16 +133,17 @@ export function TripProvider({ children }) {
     [],
   );
 
+  // Ends the trip on the server first. If that fails (no internet), the trip stays on the
+  // phone and the error goes to the caller: otherwise the contacts would keep following a
+  // trip the app has already forgotten.
   const endTrip = useCallback(async (reason = 'MANUEL') => {
     const l = liveRef.current;
     if (!l) return;
-    try {
-      const r = await post(`/trips/${l.trip.id}/end`, { reason });
-      setLastEnded({ ...l, trip: r.trip || l.trip });
-    } finally {
-      Vibration.cancel();
-      setLive(null);
-    }
+    const r = await post(`/trips/${l.trip.id}/end`, { reason });
+    arrivePendingRef.current = false;
+    Vibration.cancel();
+    setLastEnded({ ...l, trip: r.trip || l.trip });
+    setLive(null);
   }, []);
 
   const handlePosition = useCallback(
@@ -163,9 +166,15 @@ export function TripProvider({ children }) {
       }
 
       const res = detectorRef.current?.check(p, l.trip);
-      if (res?.arrived) {
-        await endTrip('ARRIVE');
-        navigate('/trip/arrived', true);
+      if (res?.arrived || arrivePendingRef.current) {
+        try {
+          await endTrip('ARRIVE');
+          navigate('/trip/arrived', true);
+        } catch (e) {
+          arrivePendingRef.current = true;
+          if (e.code === 'network') setOnline(false);
+          if (e.status === 409) refresh(); // already ended on the server
+        }
         return;
       }
       if (res?.anomaly) reportAnomaly(res.anomaly.type, res.anomaly.value);
@@ -310,7 +319,7 @@ export function TripProvider({ children }) {
       },
       sos: async () => {
         const l = liveRef.current;
-        if (!l) return null;
+        if (!l) throw Object.assign(new Error('no_trip'), { code: 'no_trip' });
         const p = posRef.current;
         const r = await post(`/trips/${l.trip.id}/sos`, { lat: p?.lat, lng: p?.lng });
         await refresh();

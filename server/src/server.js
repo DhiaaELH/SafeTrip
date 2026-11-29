@@ -2,11 +2,14 @@
 // Runs on the Oracle server behind Caddy (which adds HTTPS).
 const express = require('express');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const { db, tx } = require('./db');
 const geo = require('./geo');
 const { trackPage } = require('./trackPage');
 
 const PORT = Number(process.env.PORT || 3000);
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 
 // Business rules (from the UML file, "Règles de gestion et paramètres").
@@ -189,9 +192,12 @@ const openAnomaly = (tripId) =>
   get(`SELECT * FROM anomalies WHERE trip_id = ? AND status = 'EN_ATTENTE' ORDER BY id DESC LIMIT 1`, tripId) || null;
 const openAlerts = (tripId, { includeSilent = true } = {}) =>
   all(
-    `SELECT * FROM alerts WHERE trip_id = ? AND resolved_at IS NULL ${includeSilent ? '' : "AND type != 'CONTRAINTE'"} ORDER BY id`,
+    `SELECT * FROM alerts WHERE trip_id = ? AND resolved_at IS NULL ${includeSilent ? '' : "AND type != 'CONTRAINTE' AND hidden_from_owner = 0"} ORDER BY id`,
     tripId,
   );
+
+// Duress PIN: from now on the open alerts no longer show on the traveller's phone.
+const hideAlertsFromOwner = (tripId) => run('UPDATE alerts SET hidden_from_owner = 1 WHERE trip_id = ? AND resolved_at IS NULL', tripId);
 
 function ownTrip(req) {
   const t = get('SELECT * FROM trips WHERE id = ? AND user_id = ?', Number(req.params.id), req.user.id);
@@ -388,6 +394,10 @@ app.patch(
 );
 
 app.delete('/me', auth, (req, res) => {
+  // Delete the account's photos and recordings from the disk too (the rows go with the account).
+  for (const m of all('SELECT file FROM media WHERE user_id = ?', req.user.id)) {
+    fs.rm(path.join(DATA_DIR, 'media', path.basename(m.file)), { force: true }, () => {});
+  }
   run('DELETE FROM users WHERE id = ?', req.user.id);
   res.json({ ok: true });
 });
@@ -657,7 +667,7 @@ app.get(
       trip: tripView(t),
       trail: positions.filter((_, i) => i % step === 0).map((p) => [p.lat, p.lng]),
       anomalies: all('SELECT * FROM anomalies WHERE trip_id = ? ORDER BY id', t.id),
-      alerts: all(`SELECT * FROM alerts WHERE trip_id = ? ${t.status === 'EN_COURS' ? "AND type != 'CONTRAINTE'" : ''} ORDER BY id`, t.id),
+      alerts: all(`SELECT * FROM alerts WHERE trip_id = ? ${t.status === 'EN_COURS' ? "AND type != 'CONTRAINTE' AND hidden_from_owner = 0" : ''} ORDER BY id`, t.id),
       media: all('SELECT id, kind, mime, created_at FROM media WHERE trip_id = ? ORDER BY id', t.id),
     });
   }),
@@ -755,6 +765,7 @@ app.post(
         tx(() => {
           if (a.status === 'EN_ATTENTE') run('UPDATE anomalies SET status = ?, answered_at = ? WHERE id = ?', 'EN_SECURITE', now(), a.id);
           createAlert(t, 'CONTRAINTE', a.id, lat(req.body.lat, false), lng(req.body.lng, false), { silent: true });
+          hideAlertsFromOwner(t.id);
           refreshSafety(t.id);
         });
         return res.json({ ok: true, status: 'EN_SECURITE' });
@@ -792,8 +803,13 @@ app.post(
     const pin = checkPin(req.user, req.body.pin);
     if (pin === 'bad') fail(403, 'code_incorrect');
     if (pin === 'duress') {
-      // Pretend the alert is cancelled; keep it open for the contacts and flag the duress.
-      tx(() => createAlert(t, 'CONTRAINTE', null, lat(req.body.lat, false), lng(req.body.lng, false), { silent: true }));
+      // Pretend the alert is cancelled: the phone shows everything as normal, while the
+      // alerts stay open for the contacts, flagged as duress.
+      tx(() => {
+        createAlert(t, 'CONTRAINTE', null, lat(req.body.lat, false), lng(req.body.lng, false), { silent: true });
+        hideAlertsFromOwner(t.id);
+        refreshSafety(t.id);
+      });
       return res.json({ ok: true });
     }
     tx(() => {
@@ -839,9 +855,10 @@ app.post(
   wrap(async (req, res) => {
     const t = ownTrip(req);
     if (t.status !== 'EN_COURS') fail(409, 'trajet_non_actif');
+    const from = [lat(req.body.lat), lng(req.body.lng)];
     let r;
     try {
-      r = await geo.route([lat(req.body.lat), lng(req.body.lng)], [t.dest_lat, t.dest_lng], t.mode);
+      r = await geo.route(from, [t.dest_lat, t.dest_lng], t.mode);
     } catch {
       fail(502, 'service_carte_indisponible');
     }
@@ -873,6 +890,7 @@ app.post(
   auth,
   wrap((req, res) => {
     const t = ownTrip(req);
+    if (t.status !== 'EN_COURS') fail(409, 'trajet_non_actif');
     run('UPDATE trips SET last_reassure_at = ? WHERE id = ?', now(), t.id);
     notify(followerIds(t.id), 'rassure', { trip_id: t.id, traveler: req.user.name });
     res.json({ ok: true });
@@ -979,9 +997,7 @@ setInterval(() => run('DELETE FROM notifications WHERE created_at < ?', now() - 
 // The app's map images come from OpenStreetMap through our server. This way the
 // phone needs no API key, and we follow OSM's tile policy: we identify ourselves,
 // keep a copy of each tile for 7 days, and use at most 2 connections at once.
-const fs = require('node:fs');
-const path = require('node:path');
-const TILE_DIR = path.join(process.env.DATA_DIR || path.join(__dirname, '..', 'data'), 'tiles');
+const TILE_DIR = path.join(DATA_DIR, 'tiles');
 const TILE_MAX_AGE = 7 * 86400e3;
 let tileSlots = 2;
 const tileQueue = [];
@@ -1037,7 +1053,7 @@ app.get(
 // ---------- extra features (zones, places, weather, media, groups, volunteers, medical ID) ----------
 require('./features').register(app, {
   auth, wrap, fail, str, num, lat, lng, all, get, run, tx, db, now, notify, followerIds, canFollow, ownTrip,
-  hashPassword, hooks, PUBLIC_URL, geo,
+  hashPassword, hooks, PUBLIC_URL, geo, limit,
 });
 
 // ---------- test scenarios (mock users) ----------

@@ -27,6 +27,8 @@ export const EXTRA = {
     emergency: 'Urgence',
     emergencySub: 'Les gestes et les numéros qui comptent, même sans internet.',
     emergencyNoLogin: 'Urgence (sans compte)',
+    sosFailedTitle: 'L’alerte n’est pas partie',
+    sosFailedSub: 'Impossible de joindre SafeTrip. Réessayez, ou appelez directement les secours.',
     loginPage: {
       tagline: 'Voyagez en toute sécurité',
       features: { walk: 'À pied', car: 'En voiture', theft: 'Anti-braquage', firstaid: 'Premiers secours' },
@@ -276,6 +278,9 @@ export const EXTRA = {
     anomalyACCIDENT: 'Choc violent détecté : accident ?',
     anomalyShort2: { ACCIDENT: 'Choc' },
     errors2: {
+      trajet_non_actif: 'Ce trajet est déjà terminé.',
+      trajet_introuvable: 'Ce trajet n’existe plus.',
+      no_trip: 'Aucun trajet en cours : vos proches ne peuvent pas être prévenus. Appelez les secours.',
       code_incorrect: 'Code incorrect.',
       code_invalide: 'Le code doit contenir 4 à 8 chiffres.',
       code_contrainte_invalide: 'Le code de contrainte doit être différent (4 à 8 chiffres).',
@@ -312,6 +317,8 @@ export const EXTRA = {
     emergency: 'طوارئ',
     emergencySub: 'الإسعافات والأرقام المهمة، حتى بدون إنترنت.',
     emergencyNoLogin: 'طوارئ (بدون حساب)',
+    sosFailedTitle: 'لم يُرسل التنبيه',
+    sosFailedSub: 'تعذّر الاتصال بـ SafeTrip. أعد المحاولة، أو اتصل بالإسعاف مباشرة.',
     loginPage: {
       tagline: 'سافر بأمان تام',
       features: { walk: 'مشياً', car: 'بالسيارة', theft: 'ضد السرقة', firstaid: 'إسعافات أولية' },
@@ -561,6 +568,9 @@ export const EXTRA = {
     anomalyACCIDENT: 'تم رصد صدمة قوية: حادث؟',
     anomalyShort2: { ACCIDENT: 'صدمة' },
     errors2: {
+      trajet_non_actif: 'هذه الرحلة انتهت بالفعل.',
+      trajet_introuvable: 'هذه الرحلة لم تعد موجودة.',
+      no_trip: 'لا توجد رحلة جارية: لا يمكن إبلاغ أحبائك. اتصل بالإسعاف.',
       code_incorrect: 'رمز غير صحيح.',
       code_invalide: 'يجب أن يحتوي الرمز على 4 إلى 8 أرقام.',
       code_contrainte_invalide: 'يجب أن يكون رمز الإكراه مختلفاً (4 إلى 8 أرقام).',
@@ -597,6 +607,8 @@ export const EXTRA = {
     emergency: 'Emergency',
     emergencySub: 'The actions and numbers that matter, even offline.',
     emergencyNoLogin: 'Emergency (no account)',
+    sosFailedTitle: 'The alert was not sent',
+    sosFailedSub: 'Could not reach SafeTrip. Try again, or call the emergency services directly.',
     loginPage: {
       tagline: 'Travel safely',
       features: { walk: 'On foot', car: 'By car', theft: 'Anti-theft', firstaid: 'First aid' },
@@ -846,6 +858,9 @@ export const EXTRA = {
     anomalyACCIDENT: 'Violent impact detected: accident?',
     anomalyShort2: { ACCIDENT: 'Impact' },
     errors2: {
+      trajet_non_actif: 'This trip has already ended.',
+      trajet_introuvable: 'This trip no longer exists.',
+      no_trip: 'No trip running: your loved ones cannot be alerted. Call the emergency services.',
       code_incorrect: 'Wrong code.',
       code_invalide: 'The code must have 4 to 8 digits.',
       code_contrainte_invalide: 'The duress code must be different (4 to 8 digits).',

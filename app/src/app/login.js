@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { Icon, Txt } from '../components/ui';
 import ShieldBadge from '../components/ShieldBadge';
 import { useAuth } from '../lib/auth';
@@ -133,17 +134,31 @@ function EmergencyButton({ label, onPress }) {
   );
 }
 
-// A violet circle that grows and fades: "you can tap here".
-function HintDot({ x, y, pulse, active }) {
+// A soft violet glow that slowly grows and fades: "you can tap here".
+// (A radial gradient gives the blurred edge; React Native has no blur for plain views.)
+const RIPPLE = 46;
+function HintDot({ name, x, y, pulse, active }) {
+  const color = active ? WHITE : LILAC;
   return (
     <Animated.View
       pointerEvents="none"
-      style={[s.ripple, active && s.rippleOn, {
-        left: x - 18, top: y - 18,
-        opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.85, 0] }),
-        transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1.4] }) }],
-      }]}
-    />
+      style={{
+        position: 'absolute', width: RIPPLE, height: RIPPLE, left: x - RIPPLE / 2, top: y - RIPPLE / 2,
+        opacity: pulse.interpolate({ inputRange: [0, 0.25, 1], outputRange: [0, 0.55, 0] }),
+        transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1.3] }) }],
+      }}
+    >
+      <Svg width={RIPPLE} height={RIPPLE}>
+        <Defs>
+          <RadialGradient id={`ripple-${name}`} cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={color} stopOpacity={0.55} />
+            <Stop offset="0.55" stopColor={color} stopOpacity={0.25} />
+            <Stop offset="1" stopColor={color} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Circle cx={RIPPLE / 2} cy={RIPPLE / 2} r={RIPPLE / 2} fill={`url(#ripple-${name})`} />
+      </Svg>
+    </Animated.View>
   );
 }
 
@@ -166,7 +181,7 @@ export default function Login() {
   const [bubbleH, setBubbleH] = useState(100);
   const [testsOpen, setTestsOpen] = useState(false);
   const tipTimer = useRef(null);
-  const pulse = usePulse(1800);
+  const pulse = usePulse(3200, Easing.inOut(Easing.sin)); // slow, gentle
   const isLogin = mode === 'login';
   const canSubmit = email && password && (isLogin || name) && !busy;
 
@@ -208,10 +223,10 @@ export default function Login() {
 
   // Bubble next to the tapped scene: below it in the top half, above it lower down.
   const active = HOTSPOTS.find((h) => h.key === spot);
-  const bubbleW = W * 0.72;
+  const bubbleW = Math.min(W * 0.5, 220);
   const bubble = active && {
     left: Math.min(Math.max(active.dot[0] * W - bubbleW / 2, pad), W - pad - bubbleW),
-    top: active.dot[1] < 1 ? active.dot[1] * W + 22 : active.dot[1] * W - 22 - bubbleH,
+    top: active.dot[1] < 1 ? active.dot[1] * W + 20 : active.dot[1] * W - 20 - bubbleH,
   };
 
   return (
@@ -244,7 +259,7 @@ export default function Login() {
             />
           ))}
           {/* (no ripple under the form: a scene hidden there can't be tapped anyway) */}
-          {HOTSPOTS.filter((h) => h.dot[1] * W < formTop + 12).map((h) => <HintDot key={h.key} x={h.dot[0] * W} y={h.dot[1] * W} pulse={pulse} active={spot === h.key} />)}
+          {HOTSPOTS.filter((h) => h.dot[1] * W < formTop + 12).map((h) => <HintDot key={h.key} name={h.key} x={h.dot[0] * W} y={h.dot[1] * W} pulse={pulse} active={spot === h.key} />)}
 
           {/* Language switch */}
           <View style={[s.langGroup, { top: insets.top + space.s }, row === 'row' ? { right: pad } : { left: pad }]}>
@@ -359,15 +374,22 @@ export default function Login() {
             <EmergencyButton label={t.emergencyNoLogin} onPress={() => router.push('/urgence')} />
           </View>
 
-          {/* What the tapped scene means */}
+          {/* What the tapped scene means. A tap anywhere outside the bubble closes it. */}
+          {active && (
+            <Pressable
+              onPress={() => { clearTimeout(tipTimer.current); setSpot(null); }}
+              style={[StyleSheet.absoluteFill, { zIndex: 4 }]}
+              accessibilityLabel={t.cancel}
+            />
+          )}
           {active && (
             <View style={[s.bubble, { width: bubbleW }, bubble]} onLayout={(e) => setBubbleH(e.nativeEvent.layout.height)} accessibilityLiveRegion="polite">
-              <Txt bold color={WHITE} style={{ fontSize: 14 }}>{L.spots[active.key].title}</Txt>
-              <Txt size="small" color={SOFT} style={{ fontSize: 12, lineHeight: 17 }}>{L.spots[active.key].text}</Txt>
+              <Txt bold color={WHITE} style={{ fontSize: 12, lineHeight: 16 }}>{L.spots[active.key].title}</Txt>
+              <Txt size="small" color={SOFT} style={{ fontSize: 11, lineHeight: 15 }}>{L.spots[active.key].text}</Txt>
               {active.key === 'accident' && (
                 <Pressable onPress={() => router.push('/urgence/guide')} hitSlop={8} accessibilityRole="button" style={[s.bubbleLink, { flexDirection: row }]}>
-                  <Txt size="small" bold color={LILAC} style={{ fontSize: 12 }}>{L.openGuide}</Txt>
-                  <Icon name="arrow-right" size={14} color={LILAC} directional />
+                  <Txt size="small" bold color={LILAC} style={{ fontSize: 11 }}>{L.openGuide}</Txt>
+                  <Icon name="arrow-right" size={12} color={LILAC} directional />
                 </Pressable>
               )}
             </View>
@@ -392,8 +414,6 @@ const s = StyleSheet.create({
   wordmarkAccent: { color: LILAC, textShadowColor: 'rgba(155,92,255,0.75)', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 18 },
   tagline: { flexShrink: 1, fontFamily: font.regular, fontSize: 13, color: SOFT, letterSpacing: 1.3 },
   rule: { flex: 1, height: StyleSheet.hairlineWidth * 2, backgroundColor: LINE },
-  ripple: { position: 'absolute', width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(183,148,255,0.45)', borderWidth: 1.5, borderColor: LILAC },
-  rippleOn: { backgroundColor: 'rgba(255,255,255,0.45)', borderColor: WHITE },
   testsWrap: { position: 'absolute', zIndex: 6 },
   testsBtn: {
     alignItems: 'center', gap: 6, height: 30, paddingHorizontal: space.m, borderRadius: radius.pill,
@@ -405,7 +425,7 @@ const s = StyleSheet.create({
   },
   testItem: { alignItems: 'center', gap: space.s, height: 40, paddingHorizontal: space.m, borderRadius: radius.s },
   bubble: {
-    position: 'absolute', zIndex: 5, gap: 4, paddingVertical: space.m, paddingHorizontal: space.l, borderRadius: radius.m,
+    position: 'absolute', zIndex: 5, gap: 2, paddingVertical: space.s, paddingHorizontal: space.m, borderRadius: radius.s + 2,
     backgroundColor: 'rgba(22,10,50,0.95)', borderWidth: 1, borderColor: 'rgba(183,148,255,0.5)',
   },
   bubbleLink: { alignItems: 'center', gap: 4, marginTop: 2 },

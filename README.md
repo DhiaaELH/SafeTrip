@@ -16,6 +16,23 @@ npx expo start
 Scan the QR code with Expo Go (Android). Your phone and computer must be on the same Wi-Fi.
 If the QR code doesn't connect, run `npx expo start --tunnel` instead.
 
+## For teammates: run the app on your phone
+
+The backend already runs on our Oracle server. You only run the phone app, and it connects to that server automatically.
+
+1. Install [Node.js](https://nodejs.org) (LTS) and [Git](https://git-scm.com), and install **Expo Go** from the Play Store.
+2. Get the code and start it:
+   ```bash
+   git clone https://github.com/DhiaaELH/safetrip.git
+   cd safetrip/app
+   npm install
+   npx expo start
+   ```
+3. Scan the QR code with Expo Go. Your phone and computer must be on the same Wi-Fi; otherwise use `npx expo start --tunnel`.
+4. Log in with a test account (the buttons on the login screen fill it in) or create your own account.
+
+Only the server owner can change the server. If you modify `server/`, open a pull request; the owner deploys it with `bash server/deploy.sh`.
+
 ## Features (from the project's feature list)
 
 | # | Feature | Where |

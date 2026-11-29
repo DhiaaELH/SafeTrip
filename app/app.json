@@ -35,18 +35,6 @@
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-        "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_BACKGROUND_LOCATION",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_LOCATION",
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.VIBRATE",
-        "android.permission.RECEIVE_BOOT_COMPLETED",
-        "android.permission.POST_NOTIFICATIONS",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
       "runtimeVersion": {
@@ -112,12 +100,12 @@
         }
       },
       "eas": {
-        "projectId": "0da072b8-61fc-4474-9a1a-01697b9c1097"
+        "projectId": "abb3b378-f479-4f8c-9cb6-d233ccf91cb4"
       }
     },
-    "owner": "dhiaelhakfkiri",
+    "owner": "dhiaelhakfkiris-team",
     "updates": {
-      "url": "https://u.expo.dev/0da072b8-61fc-4474-9a1a-01697b9c1097"
+      "url": "https://u.expo.dev/abb3b378-f479-4f8c-9cb6-d233ccf91cb4"
     }
   }
 }

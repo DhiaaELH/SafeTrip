@@ -1,6 +1,6 @@
 // Bottom navigation: Home · Contacts · [ Trip ] · History · Settings.
 // The middle button is the app's main action (start / open the trip), raised with a glow.
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { useTrip } from '../../lib/tracking';
 import { colors, glow, makeStyles, radius, safetyColor, space } from '../../lib/theme';
 
 const ICONS = { index: 'home', contacts: 'users', history: 'clock', settings: 'settings' };
+const ROUTE_ICON = require('../../../assets/images/route.png'); // white route drawing (docs/location-pin.png)
 
 // SDK 58 tab bar props: { state, descriptors, emitter, navigateToTab, insets }.
 function TabBar({ state, navigateToTab, emitter }) {
@@ -39,7 +40,11 @@ function TabBar({ state, navigateToTab, emitter }) {
                   end={{ x: 1, y: 1 }}
                   style={[s.fab, glow(live ? liveColor : colors.violet)]}
                 >
-                  <Icon name={live ? 'navigation' : 'plus'} size={26} color={colors.white} />
+                  {live ? (
+                    <Icon name="navigation" size={26} color={colors.white} />
+                  ) : (
+                    <Image source={ROUTE_ICON} style={{ width: 30, height: 30 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+                  )}
                 </LinearGradient>
               </Pressable>
             );

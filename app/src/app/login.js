@@ -1,8 +1,9 @@
-// Login / sign-up, following "login images/login page reference.png" in a cleaner form.
-// Everything fits on one screen (no scrolling): fixed blocks, and flexible spaces between
-// them that share whatever height the phone has. The background is drawn at full width from
-// the top, so its glowing ring always sits behind the shield; it fades into the page color.
-// (When the keyboard is open the page may scroll, so the fields stay reachable.)
+// Login / sign-up.
+// The background picture is drawn at full screen width from the top, and every element is
+// placed in "screen widths" too, so the picture and the page always line up.
+// Four scenes of the picture can be tapped (traveller, car, sketchy alley, accident): a small
+// bubble explains the matching SafeTrip feature. Their positions are in HOTSPOTS below, in
+// picture coordinates (pixels ÷ picture width), so a new picture only needs new numbers.
 import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo, Animated, Easing, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView,
@@ -19,19 +20,26 @@ import { LANGS, useI18n } from '../lib/i18n';
 import { font, radius, space } from '../lib/theme';
 
 const BACKGROUND = require('../../assets/images/login-background.jpg');
-const BG_RATIO = 1290 / 688; // picture height / width
-const RING_Y = 300 / 688; // center of the glowing ring, as a fraction of the screen width
-const PAGE = '#0E0B33'; // color the picture fades into at the bottom
+const BG_RATIO = 1473 / 720; // picture height / width
+const PAGE = '#240D40'; // color the picture fades into at the bottom
+
+// Layout, in screen widths (W) from the top of the picture.
+const SHIELD_CY = 0.4; // center of the shield
+const SHIELD = 0.42; // shield size
+const FORM_TOP = 1.24; // fields start here (the band above is left free for two scenes)
+const FORM_TOP_SIGNUP = 0.92; // sign-up has more fields: start higher
+
+// Tappable scenes, in picture coordinates (x, y, w, h and the hint dot, all ÷ picture width).
+const HOTSPOTS = [
+  { key: 'traveler', x: 0.06, y: 0.3, w: 0.3, h: 0.33, dot: [0.215, 0.335] },
+  { key: 'car', x: 0.58, y: 0.72, w: 0.36, h: 0.15, dot: [0.76, 0.765] },
+  { key: 'accident', x: 0.03, y: 1.28, w: 0.52, h: 0.2, dot: [0.26, 1.34] },
+  { key: 'alley', x: 0.58, y: 1.14, w: 0.42, h: 0.6, dot: [0.8, 1.18] },
+];
 
 // Mock accounts created on the server for testing (password for all: SafeTrip2026).
 const TEST_ACCOUNTS = ['amira', 'sana', 'yassine'];
 const LANG_SHORT = { fr: 'FR', ar: 'ع', en: 'EN' };
-const FEATURES = [
-  { key: 'walk', icon: 'walk' },
-  { key: 'car', icon: 'car-side' },
-  { key: 'theft', icon: 'shield-lock-outline' },
-  { key: 'firstaid', icon: 'medical-bag' },
-];
 
 // Always on the dark picture: light text in both themes.
 const WHITE = '#FFFFFF';
@@ -39,34 +47,30 @@ const SOFT = 'rgba(255,255,255,0.78)';
 const FAINT = 'rgba(255,255,255,0.5)';
 const LILAC = '#B794FF';
 const LINE = 'rgba(183,148,255,0.35)';
-const GLASS = 'rgba(30,16,74,0.68)';
-const FIELD_H = 50;
 
-const usePulse = (duration) => {
+const usePulse = (duration, easing = Easing.out(Easing.quad)) => {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     let loop;
     let cancelled = false;
     AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
       if (reduce || cancelled) return;
-      loop = Animated.loop(Animated.timing(v, { toValue: 1, duration, easing: Easing.out(Easing.quad), useNativeDriver: true }));
+      loop = Animated.loop(Animated.timing(v, { toValue: 1, duration, easing, useNativeDriver: true }));
       loop.start();
     });
     return () => { cancelled = true; loop?.stop(); };
-  }, [v, duration]);
+  }, [v, duration, easing]);
   return v;
 };
 
+// Underlined field (icon + text on a line), like the earlier login page.
 function Field({ icon, secure, labels, ...props }) {
   const { row, align } = useI18n();
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
   return (
     <View style={[s.field, { flexDirection: row }, focused && s.fieldFocused]}>
-      <View style={s.fieldIcon}>
-        <Icon name={icon} size={18} color={focused ? WHITE : SOFT} />
-      </View>
-      <View style={s.fieldDivider} />
+      <Icon name={icon} size={20} color={focused ? WHITE : SOFT} />
       <TextInput
         placeholderTextColor={FAINT}
         selectionColor={LILAC}
@@ -89,7 +93,7 @@ function Field({ icon, secure, labels, ...props }) {
 function Divider({ children, style }) {
   const { row } = useI18n();
   return (
-    <View style={[{ flexDirection: row, alignItems: 'center', gap: space.m }, style]}>
+    <View style={[{ flexDirection: row, alignItems: 'center', gap: space.m }, style]} pointerEvents="box-none">
       <View style={s.rule} />
       {children}
       <View style={s.rule} />
@@ -97,8 +101,7 @@ function Divider({ children, style }) {
   );
 }
 
-// Red emergency button. The button itself breathes, and a red halo spreads out from
-// its edges behind it (all still when "reduce motion" is on).
+// Red emergency button: the button breathes and a red halo spreads from its edges.
 function EmergencyButton({ label, onPress }) {
   const v = usePulse(1600);
   return (
@@ -127,6 +130,21 @@ function EmergencyButton({ label, onPress }) {
   );
 }
 
+// Small glowing dot that tells "you can tap here".
+function HintDot({ x, y, pulse, active }) {
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: x - 14, top: y - 14, width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View
+        style={[s.dotRing, {
+          opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
+          transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1.6] }) }],
+        }]}
+      />
+      <View style={[s.dot, active && { backgroundColor: WHITE }]} />
+    </View>
+  );
+}
+
 export default function Login() {
   const insets = useSafeAreaInsets();
   const { width: W } = useWindowDimensions();
@@ -140,17 +158,20 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [feature, setFeature] = useState(null);
-  // Height of the screen area (the biggest seen, so opening the keyboard doesn't squash the page).
-  const [pageH, setPageH] = useState(0);
+  const [spot, setSpot] = useState(null); // tapped scene
+  const [pageH, setPageH] = useState(0); // biggest screen height seen (keyboard doesn't shrink the page)
+  const [formH, setFormH] = useState(0);
+  const [bubbleH, setBubbleH] = useState(100);
   const tipTimer = useRef(null);
+  const pulse = usePulse(1800);
   const isLogin = mode === 'login';
   const canSubmit = email && password && (isLogin || name) && !busy;
 
-  // Shield centered on the ring of the picture.
-  const shield = Math.min(W * 0.4, 210);
-  const shieldTop = W * RING_Y - shield * 0.47;
+  const shield = W * SHIELD;
+  const shieldTop = Math.max(W * SHIELD_CY - shield * 0.47, insets.top + 44);
+  const formTop = W * (isLogin ? FORM_TOP : FORM_TOP_SIGNUP);
   const pad = Math.max(space.l + 4, W * 0.06);
+  const wordSize = Math.min(W * 0.15, 68);
 
   useEffect(() => () => clearTimeout(tipTimer.current), []);
 
@@ -168,19 +189,25 @@ export default function Login() {
     }
   };
 
-  // Tap a tile: one line about it replaces the motto for a few seconds. First aid opens the guide.
-  const tapFeature = (key) => {
-    if (key === 'firstaid') return router.push('/urgence/guide');
+  const tapSpot = (key) => {
     clearTimeout(tipTimer.current);
-    if (feature === key) return setFeature(null);
-    setFeature(key);
-    tipTimer.current = setTimeout(() => setFeature(null), 3500);
+    if (spot === key) return setSpot(null);
+    setSpot(key);
+    tipTimer.current = setTimeout(() => setSpot(null), 6000);
   };
 
   const switchMode = () => {
     setMode(isLogin ? 'register' : 'login');
     setError(null);
-    setFeature(null);
+    setSpot(null);
+  };
+
+  // Bubble next to the tapped scene: below it in the top half, above it lower down.
+  const active = HOTSPOTS.find((h) => h.key === spot);
+  const bubbleW = W * 0.72;
+  const bubble = active && {
+    left: Math.min(Math.max(active.dot[0] * W - bubbleW / 2, pad), W - pad - bubbleW),
+    top: active.dot[1] < 1 ? active.dot[1] * W + 22 : active.dot[1] * W - 22 - bubbleH,
   };
 
   return (
@@ -188,20 +215,32 @@ export default function Login() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           onLayout={(e) => { const h = e.nativeEvent.layout.height; if (h > pageH) setPageH(h); }}
-          contentContainerStyle={{ flexGrow: 1, minHeight: pageH || undefined, paddingBottom: insets.bottom + space.m }}
+          contentContainerStyle={{ minHeight: Math.max(pageH, formTop + formH + insets.bottom + space.l) }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           bounces={false}
           overScrollMode="never"
         >
-          {/* Picture + a darker lower half so the form stays readable */}
+          {/* Picture, a darker band under the form, and the tappable scenes */}
           <Image source={BACKGROUND} style={{ position: 'absolute', top: 0, left: 0, width: W, height: W * BG_RATIO }} />
           <LinearGradient
             pointerEvents="none"
-            colors={['rgba(14,11,51,0)', 'rgba(14,11,51,0.72)', 'rgba(14,11,51,0.92)']}
-            locations={[0, 0.45, 1]}
-            style={{ position: 'absolute', top: W * 0.85, left: 0, width: W, height: W * (BG_RATIO - 0.85) }}
+            colors={['rgba(36,13,64,0)', 'rgba(36,13,64,0.55)', 'rgba(36,13,64,0.75)']}
+            locations={[0, 0.3, 1]}
+            style={{ position: 'absolute', top: formTop - W * 0.06, left: 0, width: W, height: W * BG_RATIO - formTop + W * 0.06 }}
           />
+          {HOTSPOTS.map((h) => (
+            <Pressable
+              key={h.key}
+              onPress={() => tapSpot(h.key)}
+              accessibilityRole="button"
+              accessibilityLabel={L.spots[h.key].title}
+              accessibilityHint={L.spots[h.key].text}
+              style={{ position: 'absolute', left: h.x * W, top: h.y * W, width: h.w * W, height: h.h * W }}
+            />
+          ))}
+          {/* (no dot under the form: a scene hidden there can't be tapped anyway) */}
+          {HOTSPOTS.filter((h) => h.dot[1] * W < formTop - 8).map((h) => <HintDot key={h.key} x={h.dot[0] * W} y={h.dot[1] * W} pulse={pulse} active={spot === h.key} />)}
 
           {/* Language switch */}
           <View style={[s.langGroup, { top: insets.top + space.s }, row === 'row' ? { right: pad } : { left: pad }]}>
@@ -221,99 +260,69 @@ export default function Login() {
             })}
           </View>
 
-          <View style={{ flex: 1, paddingHorizontal: pad }}>
-            {/* Shield, name, motto */}
-            <View style={{ alignItems: 'center', marginTop: Math.max(shieldTop, insets.top + 44) }}>
+          {/* Shield, name, motto ("box-none": taps on empty space reach the scenes behind) */}
+          <View pointerEvents="box-none" style={{ alignItems: 'center', marginTop: shieldTop, paddingHorizontal: pad }}>
+            <View pointerEvents="none">
               <ShieldBadge tier="login" size={shield} mode="dark" pulse />
-              <Text style={[s.wordmark, { fontSize: Math.min(W * 0.11, 50), lineHeight: Math.round(Math.min(W * 0.11, 50) * 1.3) }]} accessibilityRole="header">
+            </View>
+            <View pointerEvents="none">
+              <Text style={[s.wordmark, { fontSize: wordSize, lineHeight: Math.round(wordSize * 1.25) }]} accessibilityRole="header">
                 Safe<Text style={s.wordmarkAccent}>Trip</Text>
               </Text>
-              {/* Motto, or what the tapped tile does (same place, so nothing moves) */}
-              <Divider style={{ alignSelf: 'stretch', height: 36 }}>
-                {feature ? (
-                  <Text style={s.featureSub} numberOfLines={2} accessibilityLiveRegion="polite">{L.featureSub[feature]}</Text>
-                ) : (
-                  // letter spacing would break the joined Arabic letters
-                  <Text style={[s.tagline, lang === 'ar' && { letterSpacing: 0 }]} numberOfLines={1} adjustsFontSizeToFit>{L.tagline}</Text>
-                )}
-              </Divider>
             </View>
+            <Divider style={{ alignSelf: 'stretch' }}>
+              {/* letter spacing would break the joined Arabic letters */}
+              <Text style={[s.tagline, lang === 'ar' && { letterSpacing: 0 }]} numberOfLines={1} adjustsFontSizeToFit>{L.tagline}</Text>
+            </Divider>
+          </View>
 
-            <View style={s.gap} />
+          {/* Form + actions, placed at a fixed height of the picture */}
+          <View
+            pointerEvents="box-none"
+            onLayout={(e) => setFormH(e.nativeEvent.layout.height)}
+            style={{ position: 'absolute', top: formTop, left: pad, right: pad }}
+          >
+            {!isLogin && <Field icon="user" placeholder={t.name} value={name} onChangeText={setName} autoComplete="name" textContentType="name" />}
+            <Field icon="mail" placeholder={t.email} value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" />
+            <Field
+              icon="lock"
+              secure
+              labels={{ show: L.showPassword, hide: L.hidePassword }}
+              placeholder={t.password}
+              value={password}
+              onChangeText={setPassword}
+              autoCapitalize="none"
+              autoComplete={isLogin ? 'current-password' : 'new-password'}
+              onSubmitEditing={submit}
+            />
+            {!isLogin && <Field icon="smartphone" placeholder={`${t.phone} (${t.optional})`} value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />}
+            {!isLogin && <Txt size="small" color={FAINT} style={{ marginTop: space.s, fontSize: 11 }}>{t.errors.mot_de_passe_court}</Txt>}
+            {error ? (
+              <View style={[s.error, { flexDirection: row }]}>
+                <Icon name="alert-triangle" size={15} color="#FFD1DA" />
+                <Txt size="small" color={WHITE} style={{ flex: 1 }}>{error}</Txt>
+              </View>
+            ) : null}
 
-            {/* What SafeTrip does */}
-            {isLogin && (
-              <>
-                <View>
-                  <View style={[s.features, { flexDirection: row }]}>
-                    {FEATURES.map((f) => {
-                      const on = feature === f.key;
-                      return (
-                        <Pressable
-                          key={f.key}
-                          onPress={() => tapFeature(f.key)}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: on }}
-                          accessibilityHint={f.key === 'firstaid' ? undefined : L.featureSub[f.key]}
-                          style={({ pressed }) => [s.feature, on && s.featureOn, pressed && { transform: [{ scale: 0.96 }] }]}
-                        >
-                          <MaterialCommunityIcons name={f.icon} size={22} color={on ? WHITE : '#D9CCFF'} />
-                          <Txt size="small" bold color={WHITE} center numberOfLines={2} style={{ fontSize: 10.5, lineHeight: 13 }}>{L.features[f.key]}</Txt>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
-                <View style={s.gap} />
-              </>
-            )}
+            {/* Main button: rounded rectangle, like the earlier login page */}
+            <Pressable
+              onPress={submit}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canSubmit, busy }}
+              style={({ pressed }) => [{ marginTop: space.l + 2 }, !canSubmit && { opacity: 0.55 }, pressed && canSubmit && { transform: [{ scale: 0.98 }] }]}
+            >
+              <LinearGradient colors={['#A274FF', '#6D3AF0']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.submitFill, { flexDirection: row }]}>
+                <Icon name={isLogin ? 'log-in' : 'user-plus'} size={19} color={WHITE} directional />
+                <Txt bold color={WHITE} style={{ fontSize: 16 }}>{busy ? '…' : isLogin ? t.login : t.createAccount}</Txt>
+              </LinearGradient>
+            </Pressable>
 
-            {/* Form */}
-            <View style={{ gap: space.s + 2 }}>
-              {!isLogin && <Field icon="user" placeholder={t.name} value={name} onChangeText={setName} autoComplete="name" textContentType="name" />}
-              <Field icon="mail" placeholder={t.email} value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" />
-              <Field
-                icon="lock"
-                secure
-                labels={{ show: L.showPassword, hide: L.hidePassword }}
-                placeholder={t.password}
-                value={password}
-                onChangeText={setPassword}
-                autoCapitalize="none"
-                autoComplete={isLogin ? 'current-password' : 'new-password'}
-                onSubmitEditing={submit}
-              />
-              {!isLogin && <Field icon="smartphone" placeholder={`${t.phone} (${t.optional})`} value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />}
-              {!isLogin && <Txt size="small" color={FAINT} style={{ paddingHorizontal: space.l, fontSize: 11 }}>{t.errors.mot_de_passe_court}</Txt>}
-              {error ? (
-                <View style={[s.error, { flexDirection: row }]}>
-                  <Icon name="alert-triangle" size={15} color="#FFD1DA" />
-                  <Txt size="small" color={WHITE} style={{ flex: 1 }}>{error}</Txt>
-                </View>
-              ) : null}
-
-              <Pressable
-                onPress={submit}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: !canSubmit, busy }}
-                style={({ pressed }) => [{ marginTop: space.xs }, !canSubmit && { opacity: 0.55 }, pressed && canSubmit && { transform: [{ scale: 0.98 }] }]}
-              >
-                <LinearGradient colors={['#A274FF', '#6D3AF0']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.submitFill, { flexDirection: row }]}>
-                  <Icon name={isLogin ? 'log-in' : 'user-plus'} size={19} color={WHITE} directional />
-                  <Txt bold color={WHITE} style={{ fontSize: 16 }}>{busy ? '…' : isLogin ? t.login : t.createAccount}</Txt>
-                </LinearGradient>
-              </Pressable>
-
-              <Pressable onPress={switchMode} hitSlop={8} accessibilityRole="button" style={{ marginTop: 2 }}>
-                <Txt size="small" color={SOFT} center style={{ fontSize: 12 }}>
-                  {isLogin ? t.noAccount : t.haveAccount}{' '}
-                  <Txt size="small" bold color={LILAC} style={{ fontSize: 12 }}>{isLogin ? L.registerCta : L.loginCta}</Txt>
-                </Txt>
-              </Pressable>
-            </View>
-
-            {/* the remaining height goes here, so the emergency button sits at the bottom */}
-            <View style={s.gapLast} />
+            <Pressable onPress={switchMode} hitSlop={8} accessibilityRole="button" style={{ marginTop: space.m + 2, alignSelf: 'center' }}>
+              <Txt size="small" color={SOFT} center style={{ fontSize: 12 }}>
+                {isLogin ? t.noAccount : t.haveAccount}{' '}
+                <Txt size="small" bold color={LILAC} style={{ fontSize: 12 }}>{isLogin ? L.registerCta : L.loginCta}</Txt>
+              </Txt>
+            </Pressable>
 
             <EmergencyButton label={t.emergencyNoLogin} onPress={() => router.push('/urgence')} />
 
@@ -335,6 +344,20 @@ export default function Login() {
               </View>
             )}
           </View>
+
+          {/* What the tapped scene means */}
+          {active && (
+            <View style={[s.bubble, { width: bubbleW }, bubble]} onLayout={(e) => setBubbleH(e.nativeEvent.layout.height)} accessibilityLiveRegion="polite">
+              <Txt bold color={WHITE} style={{ fontSize: 14 }}>{L.spots[active.key].title}</Txt>
+              <Txt size="small" color={SOFT} style={{ fontSize: 12, lineHeight: 17 }}>{L.spots[active.key].text}</Txt>
+              {active.key === 'accident' && (
+                <Pressable onPress={() => router.push('/urgence/guide')} hitSlop={8} accessibilityRole="button" style={[s.bubbleLink, { flexDirection: row }]}>
+                  <Txt size="small" bold color={LILAC} style={{ fontSize: 12 }}>{L.openGuide}</Txt>
+                  <Icon name="arrow-right" size={14} color={LILAC} directional />
+                </Pressable>
+              )}
+            </View>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -342,8 +365,6 @@ export default function Login() {
 }
 
 const s = StyleSheet.create({
-  gap: { flexGrow: 1, minHeight: space.s + 2, maxHeight: 52 },
-  gapLast: { flexGrow: 1, minHeight: space.m },
   langGroup: {
     position: 'absolute', zIndex: 2, flexDirection: 'row', alignItems: 'center', padding: 3, gap: 2,
     borderRadius: radius.pill, backgroundColor: 'rgba(20,12,52,0.6)', borderWidth: 1, borderColor: 'rgba(183,148,255,0.22)',
@@ -357,25 +378,20 @@ const s = StyleSheet.create({
   wordmarkAccent: { color: LILAC, textShadowColor: 'rgba(155,92,255,0.75)', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 18 },
   tagline: { flexShrink: 1, fontFamily: font.regular, fontSize: 13, color: SOFT, letterSpacing: 1.3 },
   rule: { flex: 1, height: StyleSheet.hairlineWidth * 2, backgroundColor: LINE },
-  features: { gap: space.s },
-  feature: {
-    flex: 1, height: 64, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 3,
-    borderRadius: radius.m, backgroundColor: GLASS, borderWidth: 1, borderColor: 'rgba(183,148,255,0.25)',
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: LILAC, borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)' },
+  dotRing: { position: 'absolute', width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: LILAC },
+  bubble: {
+    position: 'absolute', zIndex: 5, gap: 4, paddingVertical: space.m, paddingHorizontal: space.l, borderRadius: radius.m,
+    backgroundColor: 'rgba(22,10,50,0.95)', borderWidth: 1, borderColor: 'rgba(183,148,255,0.5)',
   },
-  featureOn: { backgroundColor: 'rgba(109,58,240,0.6)', borderColor: LILAC },
-  featureSub: { flexShrink: 1, fontFamily: font.regular, fontSize: 12, lineHeight: 16, color: WHITE, textAlign: 'center' },
-  field: {
-    alignItems: 'center', height: FIELD_H, borderRadius: FIELD_H / 2, backgroundColor: GLASS,
-    borderWidth: 1, borderColor: 'rgba(183,148,255,0.3)',
-  },
-  fieldFocused: { borderColor: LILAC, backgroundColor: 'rgba(48,26,110,0.75)' },
-  fieldIcon: { width: 50, alignItems: 'center', justifyContent: 'center' },
-  fieldDivider: { width: 1, height: 22, backgroundColor: 'rgba(183,148,255,0.35)' },
-  fieldInput: { flex: 1, color: WHITE, fontSize: 14, fontFamily: font.regular, paddingHorizontal: space.m, height: '100%' },
-  eye: { width: 48, height: '100%', alignItems: 'center', justifyContent: 'center' },
-  error: { alignItems: 'center', gap: space.s, paddingVertical: space.s, paddingHorizontal: space.m, borderRadius: radius.m, backgroundColor: 'rgba(255,84,112,0.22)' },
-  submitFill: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', gap: space.s + 2 },
-  emergencyWrap: { alignSelf: 'center', width: '74%', marginVertical: 6 },
+  bubbleLink: { alignItems: 'center', gap: 4, marginTop: 2 },
+  field: { alignItems: 'center', gap: space.m, height: 54, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.28)' },
+  fieldFocused: { borderBottomColor: WHITE, borderBottomWidth: 1.5 },
+  fieldInput: { flex: 1, color: WHITE, fontSize: 15, fontFamily: font.regular, height: '100%' },
+  eye: { width: 40, height: '100%', alignItems: 'center', justifyContent: 'center' },
+  error: { alignItems: 'center', gap: space.s, marginTop: space.m, paddingVertical: space.s, paddingHorizontal: space.m, borderRadius: radius.m, backgroundColor: 'rgba(255,84,112,0.22)' },
+  submitFill: { height: 54, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center', gap: space.s + 2 },
+  emergencyWrap: { alignSelf: 'center', width: '74%', marginTop: space.l + 4, marginBottom: 6 },
   emergencyHalo: { ...StyleSheet.absoluteFillObject, borderRadius: 24, backgroundColor: '#FF3B5C' },
   emergencyFill: { flexDirection: 'row', height: 46, borderRadius: 24, alignItems: 'center', justifyContent: 'center', gap: space.s + 2, paddingHorizontal: space.l },
   emergencyIcon: { width: 22, height: 22, borderRadius: 7, backgroundColor: WHITE, alignItems: 'center', justifyContent: 'center' },

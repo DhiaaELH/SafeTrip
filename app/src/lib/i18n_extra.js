@@ -31,12 +31,13 @@ export const EXTRA = {
     sosFailedSub: 'Impossible de joindre SafeTrip. Réessayez, ou appelez directement les secours.',
     loginPage: {
       tagline: 'Voyagez en toute sécurité',
-      features: { walk: 'À pied', car: 'En voiture', theft: 'Anti-braquage', firstaid: 'Premiers secours' },
-      featureSub: {
-        walk: 'Vos proches suivent votre trajet à pied, en direct.',
-        car: 'Détection d’accident et d’arrêt inhabituel en voiture.',
-        theft: 'Un code secret envoie une alerte silencieuse si on vous force.',
+      spots: {
+        traveler: { title: 'Partage de trajet', text: 'Vos proches suivent votre trajet en direct, jusqu’à votre arrivée.' },
+        car: { title: 'En voiture', text: 'Détection d’accident, d’arrêt inhabituel et de vitesse anormale.' },
+        alley: { title: 'Anti-braquage', text: 'Rue peu sûre ? Un code secret envoie une alerte silencieuse si on vous force.' },
+        accident: { title: 'Premiers secours', text: 'Les bons gestes, étape par étape, même sans compte.' },
       },
+      openGuide: 'Ouvrir le guide',
       registerCta: 'Inscrivez-vous',
       loginCta: 'Connectez-vous',
       showPassword: 'Afficher le mot de passe',
@@ -321,12 +322,13 @@ export const EXTRA = {
     sosFailedSub: 'تعذّر الاتصال بـ SafeTrip. أعد المحاولة، أو اتصل بالإسعاف مباشرة.',
     loginPage: {
       tagline: 'سافر بأمان تام',
-      features: { walk: 'مشياً', car: 'بالسيارة', theft: 'ضد السرقة', firstaid: 'إسعافات أولية' },
-      featureSub: {
-        walk: 'يتابع أحباؤك رحلتك مشياً مباشرة.',
-        car: 'كشف الحوادث والتوقف غير العادي بالسيارة.',
-        theft: 'رمز سري يرسل تنبيهاً صامتاً إذا أُجبرت.',
+      spots: {
+        traveler: { title: 'مشاركة الرحلة', text: 'يتابع أحباؤك رحلتك مباشرة حتى وصولك.' },
+        car: { title: 'بالسيارة', text: 'كشف الحوادث والتوقف غير العادي والسرعة غير الطبيعية.' },
+        alley: { title: 'ضد السرقة', text: 'شارع غير آمن؟ رمز سري يرسل تنبيهاً صامتاً إذا أُجبرت.' },
+        accident: { title: 'إسعافات أولية', text: 'الحركات الصحيحة خطوة بخطوة، حتى بدون حساب.' },
       },
+      openGuide: 'افتح الدليل',
       registerCta: 'أنشئ حساباً',
       loginCta: 'سجّل الدخول',
       showPassword: 'إظهار كلمة المرور',
@@ -611,12 +613,13 @@ export const EXTRA = {
     sosFailedSub: 'Could not reach SafeTrip. Try again, or call the emergency services directly.',
     loginPage: {
       tagline: 'Travel safely',
-      features: { walk: 'On foot', car: 'By car', theft: 'Anti-theft', firstaid: 'First aid' },
-      featureSub: {
-        walk: 'Your loved ones follow your walk live.',
-        car: 'Crash and unusual stop detection in the car.',
-        theft: 'A secret code sends a silent alert if someone forces you.',
+      spots: {
+        traveler: { title: 'Trip sharing', text: 'Your loved ones follow your trip live, until you arrive.' },
+        car: { title: 'By car', text: 'Crash, unusual stop and abnormal speed detection.' },
+        alley: { title: 'Anti-theft', text: 'Unsafe street? A secret code sends a silent alert if someone forces you.' },
+        accident: { title: 'First aid', text: 'The right moves, step by step, even without an account.' },
       },
+      openGuide: 'Open the guide',
       registerCta: 'Sign up',
       loginCta: 'Log in',
       showPassword: 'Show password',

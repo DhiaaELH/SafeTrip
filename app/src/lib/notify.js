@@ -101,6 +101,7 @@ export function NotificationsProvider({ children }) {
   const [banner, setBanner] = useState(null);
   const lastIdRef = useRef(null);
   const initializedRef = useRef(false);
+  const pollingRef = useRef(false);
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -110,10 +111,15 @@ export function NotificationsProvider({ children }) {
   }, []);
 
   const poll = useCallback(async () => {
+    // Only one check at a time: overlapping checks used to add the same notifications twice.
+    if (pollingRef.current) return;
+    pollingRef.current = true;
     try {
       const after = lastIdRef.current ?? 0;
-      const r = await get(`/notifications?after=${after}`);
-      setUnread(r.unread);
+      const res = await get(`/notifications?after=${after}`);
+      setUnread(res.unread);
+      // Ignore anything already received (in case the list moved on meanwhile).
+      const r = { ...res, notifications: res.notifications.filter((n) => n.id > (lastIdRef.current ?? 0)) };
       const first = !initializedRef.current;
       initializedRef.current = true;
       if (!r.notifications.length) {
@@ -121,7 +127,10 @@ export function NotificationsProvider({ children }) {
         return;
       }
       lastIdRef.current = Math.max(after, ...r.notifications.map((n) => n.id));
-      setItems((prev) => [...r.notifications, ...prev].slice(0, 100));
+      setItems((prev) => {
+        const seen = new Set();
+        return [...r.notifications, ...prev].filter((n) => (seen.has(n.id) ? false : seen.add(n.id))).slice(0, 100);
+      });
       // On the very first load, only surface unread alerts from the last 30 min.
       const fresh = first
         ? r.notifications.filter((n) => !n.read && n.kind === 'alerte' && Date.now() - n.created_at < 30 * 60e3)
@@ -139,6 +148,8 @@ export function NotificationsProvider({ children }) {
       }
     } catch {
       // offline: try again next time
+    } finally {
+      pollingRef.current = false;
     }
   }, [textFor]);
 

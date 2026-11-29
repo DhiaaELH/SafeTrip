@@ -4,14 +4,14 @@ import { router } from 'expo-router';
 import { Card, Divider, Header, Icon, ListItem, Screen, Txt } from '../../../components/ui';
 import { TOPICS } from '../../../lib/firstaid';
 import { useI18n } from '../../../lib/i18n';
-import { usePrefs } from '../../../lib/prefs';
+import { useAccountPrefs } from '../../../lib/prefs';
 import { colors, makeStyles, radius, space } from '../../../lib/theme';
 
 export default function Quizzes() {
   const s = useStyles();
   const { t, lang } = useI18n();
-  const { prefs } = usePrefs();
-  const earned = prefs.badges.filter((b) => TOPICS.some((x) => x.id === b)).length;
+  const { acc } = useAccountPrefs();
+  const earned = acc.badges.filter((b) => TOPICS.some((x) => x.id === b)).length;
   return (
     <Screen header={<Header title={t.quizTitle} back />}>
       <View style={s.summary}>
@@ -30,7 +30,7 @@ export default function Quizzes() {
               iconColor={colors[topic.color]}
               title={topic.title[lang]}
               onPress={() => router.push(`/urgence/quiz/${topic.id}`)}
-              right={prefs.badges.includes(topic.id) ? <Icon name="award" color={colors.orange} /> : <Icon name="chevron-right" color={colors.textFaint} />}
+              right={acc.badges.includes(topic.id) ? <Icon name="award" color={colors.orange} /> : <Icon name="chevron-right" color={colors.textFaint} />}
             />
           </View>
         ))}

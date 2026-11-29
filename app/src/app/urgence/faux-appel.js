@@ -4,7 +4,7 @@ import { Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Card, Header, Input, Num, Row, Screen, Section, Txt } from '../../components/ui';
 import { useI18n } from '../../lib/i18n';
-import { usePrefs } from '../../lib/prefs';
+import { useAccountPrefs } from '../../lib/prefs';
 import { colors, makeStyles, radius, space } from '../../lib/theme';
 
 const DELAYS = [0, 10, 30, 60];
@@ -12,7 +12,7 @@ const DELAYS = [0, 10, 30, 60];
 export default function FakeCallSetup() {
   const s = useStyles();
   const { t } = useI18n();
-  const { prefs, setPref } = usePrefs();
+  const { acc, setAcc } = useAccountPrefs();
   const [delay, setDelay] = useState(10);
   const [left, setLeft] = useState(null);
   const timer = useRef(null);
@@ -21,7 +21,7 @@ export default function FakeCallSetup() {
 
   const start = () => {
     if (delay === 0) {
-      router.push({ pathname: '/urgence/appel', params: { name: prefs.fakeCaller } });
+      router.push({ pathname: '/urgence/appel', params: { name: acc.fakeCaller } });
       return;
     }
     setLeft(delay);
@@ -29,7 +29,7 @@ export default function FakeCallSetup() {
       setLeft((l) => {
         if (l <= 1) {
           clearInterval(timer.current);
-          router.push({ pathname: '/urgence/appel', params: { name: prefs.fakeCaller } });
+          router.push({ pathname: '/urgence/appel', params: { name: acc.fakeCaller } });
           return null;
         }
         return l - 1;
@@ -39,7 +39,7 @@ export default function FakeCallSetup() {
 
   return (
     <Screen header={<Header title={t.fakeCallTitle} subtitle={t.fakeCallSub} back />} footer={<Button title={t.startFake} icon="phone-incoming" onPress={start} disabled={left != null} />}>
-      <Input label={t.callerName} value={prefs.fakeCaller} onChangeText={(v) => setPref('fakeCaller', v)} icon="user" />
+      <Input label={t.callerName} value={acc.fakeCaller} onChangeText={(v) => setAcc('fakeCaller', v)} icon="user" />
       <Section title={t.callIn}>
         <Row gap={space.s}>
           {DELAYS.map((d) => {

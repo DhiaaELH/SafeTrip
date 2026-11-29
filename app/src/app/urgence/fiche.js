@@ -18,7 +18,10 @@ export default function MedicalId() {
   const { t, row } = useI18n();
   const { user } = useAuth();
   const { prefs, setPref } = usePrefs();
-  const [med, setMed] = useState(prefs.medical || {});
+  // Logged in: only this account's data (never another account's local copy).
+  // Logged out: the phone owner's copy, for rescuers.
+  const local = prefs.deviceMedical;
+  const [med, setMed] = useState(user ? (local?.owner === user.id ? local.data : {}) : local?.data || {});
   const [share, setShare] = useState(false);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,10 +30,9 @@ export default function MedicalId() {
     if (!user) return;
     get('/me/medical')
       .then((r) => {
-        if (r.medical && Object.values(r.medical).some(Boolean)) {
-          setMed(r.medical);
-          setPref('medical', r.medical);
-        }
+        const data = r.medical || {};
+        setMed(data);
+        setPref('deviceMedical', { owner: user.id, data });
         setShare(r.share);
       })
       .catch(() => {});
@@ -39,7 +41,7 @@ export default function MedicalId() {
 
   const save = async () => {
     setBusy(true);
-    setPref('medical', med);
+    setPref('deviceMedical', { owner: user ? user.id : local?.owner ?? null, data: med });
     if (user) await put('/me/medical', { medical: med, share }).catch(() => {});
     setBusy(false);
     setEditing(false);

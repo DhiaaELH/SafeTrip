@@ -7,14 +7,14 @@ import Illustration from '../../../components/illustrations/Illustration';
 import { Button, Header, Icon, Screen, Txt } from '../../../components/ui';
 import { topicById } from '../../../lib/firstaid';
 import { useI18n } from '../../../lib/i18n';
-import { usePrefs } from '../../../lib/prefs';
+import { useAccountPrefs } from '../../../lib/prefs';
 import { colors, makeStyles, radius, space, tint } from '../../../lib/theme';
 
 export default function Quiz() {
   const s = useStyles();
   const { id } = useLocalSearchParams();
   const { t, lang } = useI18n();
-  const { setPref } = usePrefs();
+  const { setAcc } = useAccountPrefs();
   const topic = topicById(id);
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState(null);
@@ -38,7 +38,7 @@ export default function Quiz() {
       return;
     }
     setFinished(true);
-    if (score === topic.quiz.length) setPref('badges', (b) => (b.includes(topic.id) ? b : [...b, topic.id]));
+    if (score === topic.quiz.length) setAcc('badges', (b) => (b.includes(topic.id) ? b : [...b, topic.id]));
   };
 
   if (finished) {

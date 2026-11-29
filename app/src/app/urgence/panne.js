@@ -6,14 +6,14 @@ import * as Location from 'expo-location';
 import { Button, Card, Divider, Header, Icon, Input, Row, Screen, Section, Txt } from '../../components/ui';
 import { post } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
-import { usePrefs } from '../../lib/prefs';
+import { useAccountPrefs } from '../../lib/prefs';
 import { useTrip } from '../../lib/tracking';
 import { colors, makeStyles, space } from '../../lib/theme';
 
 export default function Breakdown() {
   const s = useStyles();
   const { t, row } = useI18n();
-  const { prefs, setPref } = usePrefs();
+  const { acc, setAcc } = useAccountPrefs();
   const { live } = useTrip();
   const [done, setDone] = useState([]);
   const [sent, setSent] = useState(false);
@@ -28,7 +28,7 @@ export default function Breakdown() {
     setBusy(false);
     setSent(true);
   };
-  const num = prefs.assistanceNumber.replace(/[^+0-9]/g, '');
+  const num = acc.assistanceNumber.replace(/[^+0-9]/g, '');
 
   return (
     <Screen header={<Header title={t.breakdownTitle} back />}>
@@ -46,7 +46,7 @@ export default function Breakdown() {
 
       <Section title={t.assistanceNumber}>
         <Row gap={space.s}>
-          <Input style={{ flex: 1 }} value={prefs.assistanceNumber} onChangeText={(v) => setPref('assistanceNumber', v)} keyboardType="phone-pad" icon="phone" placeholder="+216 …" />
+          <Input style={{ flex: 1 }} value={acc.assistanceNumber} onChangeText={(v) => setAcc('assistanceNumber', v)} keyboardType="phone-pad" icon="phone" placeholder="+216 …" />
           <Button title="" icon="phone" variant="safe" disabled={!num} onPress={() => Linking.openURL(`tel:${num}`)} style={{ width: 64 }} />
         </Row>
       </Section>

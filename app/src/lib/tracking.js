@@ -101,10 +101,15 @@ export function TripProvider({ children }) {
     }
   }, []);
 
+  // Account change: forget everything about the previous account's trips.
   useEffect(() => {
+    setLastEnded(null);
+    setLastPos(null);
+    queueRef.current = [];
+    setQueued(0);
     if (user) refresh();
     else setLive(null);
-  }, [user, refresh]);
+  }, [user?.id, refresh]);
 
   const reportAnomaly = useCallback(
     async (type, value) => {

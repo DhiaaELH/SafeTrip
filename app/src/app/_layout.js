@@ -10,7 +10,9 @@ import { TripProvider } from '../lib/tracking';
 import { TripExtrasProvider } from '../lib/tripExtras';
 import '../lib/background'; // defines the background location task at start-up
 import { colors, ThemeProvider, useTheme } from '../lib/theme';
-import { PrefsProvider } from '../lib/prefs';
+import { PrefsProvider, usePrefs } from '../lib/prefs';
+import { useEffect } from 'react';
+import { get } from '../lib/api';
 
 function Splash() {
   return (
@@ -20,6 +22,22 @@ function Splash() {
   );
 }
 
+// When an account logs in, the phone's medical-ID copy (readable without logging in)
+// must be that account's own, never the previous account's.
+function AccountSync() {
+  const { user } = useAuth();
+  const { prefs, setPref } = usePrefs();
+  useEffect(() => {
+    if (!user) return;
+    if (prefs.deviceMedical && prefs.deviceMedical.owner !== user.id) setPref('deviceMedical', null);
+    get('/me/medical')
+      .then((r) => setPref('deviceMedical', { owner: user.id, data: r.medical || {} }))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+  return null;
+}
+
 function RootStack() {
   const { user, ready } = useAuth();
   const { isDark } = useTheme();
@@ -27,6 +45,7 @@ function RootStack() {
   if (!ready || !fontsLoaded) return <Splash />;
   return (
     <NotificationsProvider>
+      <AccountSync />
       <TripProvider>
         <TripExtrasProvider>
         <StatusBar style={isDark ? 'light' : 'dark'} />

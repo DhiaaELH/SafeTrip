@@ -17,7 +17,7 @@ import { openPicker } from '../lib/picker';
 import { useTrip } from '../lib/tracking';
 import { colors, font, glow, makeStyles, radius, space, tint } from '../lib/theme';
 import { useData } from '../lib/useData';
-import { usePrefs } from '../lib/prefs';
+import { useAccountPrefs } from '../lib/prefs';
 
 const MODES = [
   { key: 'pied', icon: 'walk' },
@@ -53,10 +53,10 @@ export default function NewTrip({ favId, groupId: initialGroup }) {
   const [favName, setFavName] = useState(null);
   const [favSaved, setFavSaved] = useState(false);
   const searchTimer = useRef(null);
-  const { prefs, setPref } = usePrefs();
+  const { acc, setAcc } = useAccountPrefs();
   const [kind, setKind] = useState(initialGroup ? 'groupe' : 'trajet'); // trajet | minuterie | groupe
   const [timerMin, setTimerMin] = useState(30);
-  const [options, setOptions] = useState(prefs.tripOptions);
+  const [options, setOptions] = useState(acc.tripOptions);
   const groups = useData('/groups');
   const [groupId, setGroupId] = useState(initialGroup ? Number(initialGroup) : null);
   const myGroups = (groups.data?.groups || []).filter((g) => !g.closed_at && g.members.some((m) => m.me && m.status === 'MEMBRE'));
@@ -176,7 +176,7 @@ export default function NewTrip({ favId, groupId: initialGroup }) {
     setError(null);
     setBusy(true);
     try {
-      setPref('tripOptions', options);
+      setAcc('tripOptions', options);
       const opts = { ...options, safeRoute: options.safeRoute && mode !== 'voiture', crash: options.crash && mode !== 'pied', plate: options.plate && mode === 'voiture' };
       if (isTimer) {
         await startTrip({ kind, start, mode: 'pied', duration_min: timerMin, margin_min: 0, options: opts, contact_ids: [...(selected || [])] });

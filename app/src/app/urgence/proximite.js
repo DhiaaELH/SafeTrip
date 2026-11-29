@@ -1,16 +1,16 @@
-// Help nearby: hospitals, pharmacies, police, fuel, safe places, rest areas (OpenStreetMap),
-// plus community-reported danger zones. Each place: distance, "go there", call.
+// Help nearby: hospitals, pharmacies, police, fuel, safe places, rest areas, plus
+// community-reported danger zones. Tapping a place shows it on the map in the app,
+// with the route from my position (no external map app).
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
 import MapView from '../../components/MapView';
 import ZoneReport, { ZONE_COLORS } from '../../components/ZoneReport';
-import { Card, Divider, Header, Icon, IconButton, ListItem, Row, Screen, Txt } from '../../components/ui';
+import { Button, Card, Divider, Header, Icon, IconButton, IconTile, ListItem, Num, Row, Screen, Txt } from '../../components/ui';
 import { get, post } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { openDirections } from '../../lib/directions';
-import { fmtDistance } from '../../lib/geo';
+import { fmtDistance, fmtDuration } from '../../lib/geo';
 import { useI18n } from '../../lib/i18n';
 import { colors, makeStyles, radius, space } from '../../lib/theme';
 
@@ -30,10 +30,14 @@ export default function Nearby() {
   const params = useLocalSearchParams();
   const [cat, setCat] = useState(params.cat && CATS.some((c) => c.key === params.cat) ? params.cat : 'hopital');
   const [pos, setPos] = useState(null);
-  const [places, setPlaces] = useState(null);
-  const [zones, setZones] = useState([]);
+  const [byCat, setByCat] = useState({}); // results kept per category
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [zones, setZones] = useState([]);
   const [reporting, setReporting] = useState(false);
+  const [selected, setSelected] = useState(null);
+  const [route, setRoute] = useState(null);
+  const [routing, setRouting] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -44,14 +48,20 @@ export default function Nearby() {
     })().catch(() => {});
   }, []);
 
-  useEffect(() => {
+  const load = (c = cat) => {
     if (!pos) return;
     setLoading(true);
-    setPlaces(null);
-    get(`/geo/places?lat=${pos.lat}&lng=${pos.lng}&cat=${cat}`)
-      .then((r) => setPlaces(r.places.slice(0, 25)))
-      .catch(() => setPlaces([]))
+    setFailed(false);
+    get(`/geo/places?lat=${pos.lat}&lng=${pos.lng}&cat=${c}`)
+      .then((r) => setByCat((m) => ({ ...m, [c]: r.places.slice(0, 30) })))
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
+  };
+  useEffect(() => {
+    setSelected(null);
+    setRoute(null);
+    if (pos && !byCat[cat]) load(cat);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos, cat]);
 
   useEffect(() => {
@@ -59,13 +69,30 @@ export default function Nearby() {
     get(`/zones?lat=${pos.lat}&lng=${pos.lng}`).then((r) => setZones(r.zones)).catch(() => {});
   }, [pos, user]);
 
-  const catColor = colors[CATS.find((c) => c.key === cat).color];
+  // Show a place on the map with the route from me (walking if close, else driving).
+  const select = (p) => {
+    setSelected(p);
+    setRoute(null);
+    if (!pos) return;
+    setRouting(true);
+    const mode = p.distance_m > 3000 ? 'voiture' : 'pied';
+    post('/geo/route', { from: pos, to: { lat: p.lat, lng: p.lng }, mode })
+      .then((r) => setRoute({ ...r, mode }))
+      .catch(() => {})
+      .finally(() => setRouting(false));
+  };
+
+  const places = byCat[cat];
+  const catInfo = CATS.find((c) => c.key === cat);
+  const catColor = colors[catInfo.color];
   const markers = useMemo(
     () => [
       ...zones.map((z) => ({ id: `z${z.id}`, lat: z.lat, lng: z.lng, color: ZONE_COLORS[z.type], radius: 60, size: 12, label: t.zoneTypes[z.type] })),
-      ...(places || []).map((p) => ({ id: p.id, lat: p.lat, lng: p.lng, color: catColor, label: p.name || t.unnamed })),
+      ...(places || [])
+        .filter((p) => p.id !== selected?.id)
+        .map((p) => ({ id: p.id, lat: p.lat, lng: p.lng, color: catColor, label: p.name || t.unnamed })),
     ],
-    [places, zones, catColor, t],
+    [places, zones, catColor, t, selected],
   );
 
   return (
@@ -84,9 +111,56 @@ export default function Nearby() {
         })}
       </ScrollView>
 
-      {pos && <MapView style={s.map} me={{ ...pos, color: colors.violet }} markers={markers} />}
+      {pos && (
+        <MapView
+          style={s.map}
+          me={{ ...pos, color: colors.violet }}
+          dest={selected ? { lat: selected.lat, lng: selected.lng } : null}
+          route={route?.points}
+          markers={markers}
+          onMarker={(id) => {
+            const p = (places || []).find((x) => x.id === id);
+            if (p) select(p);
+          }}
+        />
+      )}
 
-      {zones.length > 0 && (
+      {/* Selected place: shown on the map with the route */}
+      {selected && (
+        <Card notch style={{ marginTop: space.m, gap: space.m }}>
+          <Row>
+            <IconTile name={catInfo.icon} color={catColor} size={44} />
+            <View style={{ flex: 1 }}>
+              <Txt bold color={colors.text} numberOfLines={2}>{selected.name || t.unnamed}</Txt>
+              <Txt size="small">{selected.opening_hours ? t.openNow + selected.opening_hours : t.cats[cat]}</Txt>
+            </View>
+            <IconButton name="x" onPress={() => { setSelected(null); setRoute(null); }} label={t.cancel} />
+          </Row>
+          <Row gap={space.l}>
+            {routing ? (
+              <ActivityIndicator color={colors.violet} />
+            ) : (
+              <>
+                <View>
+                  <Txt size="small">{t.distance}</Txt>
+                  <Num bold color={colors.text}>{fmtDistance(route?.distance_m ?? selected.distance_m)}</Num>
+                </View>
+                {route && (
+                  <View>
+                    <Txt size="small">{t.modes[route.mode]}</Txt>
+                    <Num bold color={colors.text}>{fmtDuration(route.duration_s)}</Num>
+                  </View>
+                )}
+              </>
+            )}
+          </Row>
+          {selected.phone ? (
+            <Button title={`${t.call} · ${selected.phone}`} icon="phone" variant="safe" onPress={() => Linking.openURL(`tel:${selected.phone.replace(/[^+0-9]/g, '')}`)} />
+          ) : null}
+        </Card>
+      )}
+
+      {zones.length > 0 && !selected && (
         <Card style={{ marginTop: space.m }} padded={false}>
           {zones.slice(0, 3).map((z, i) => (
             <View key={z.id}>
@@ -104,10 +178,16 @@ export default function Nearby() {
       )}
 
       <View style={{ marginTop: space.l }}>
-        {loading || !pos ? (
+        {!pos || (loading && !places) ? (
           <Row justify="center" style={{ padding: space.xl }}>
             <ActivityIndicator color={colors.violet} />
           </Row>
+        ) : failed && !places ? (
+          <Card style={{ alignItems: 'center', gap: space.m }}>
+            <Icon name="wifi-off" color={colors.orange} />
+            <Txt size="small" center>{t.errors.service_carte_indisponible}</Txt>
+            <Button title={t.retry} icon="refresh-cw" variant="soft" onPress={() => load()} />
+          </Card>
         ) : places?.length === 0 ? (
           <Txt size="small" center>{t.noPlaces}</Txt>
         ) : (
@@ -116,15 +196,15 @@ export default function Nearby() {
               <View key={p.id}>
                 {i > 0 && <Divider />}
                 <ListItem
-                  icon={CATS.find((c) => c.key === cat).icon}
+                  icon={catInfo.icon}
                   iconColor={catColor}
                   title={p.name || t.unnamed}
                   subtitle={[fmtDistance(p.distance_m), p.opening_hours ? t.openNow + p.opening_hours : null].filter(Boolean).join(' · ')}
-                  onPress={() => openDirections(p.lat, p.lng, p.name)}
+                  onPress={() => select(p)}
                   right={
                     <Row gap={0}>
                       {p.phone ? <IconButton name="phone" color={colors.green} onPress={() => Linking.openURL(`tel:${p.phone.replace(/[^+0-9]/g, '')}`)} plain /> : null}
-                      <IconButton name="navigation" color={colors.violet} onPress={() => openDirections(p.lat, p.lng, p.name)} plain label={t.goThere} />
+                      <IconButton name="map" color={p.id === selected?.id ? colors.white : colors.violet} onPress={() => select(p)} plain label={t.goThere} style={p.id === selected?.id ? { backgroundColor: colors.violet, borderRadius: 14 } : undefined} />
                     </Row>
                   }
                 />
@@ -141,5 +221,5 @@ export default function Nearby() {
 
 const useStyles = makeStyles((c) => ({
   chip: { alignItems: 'center', gap: space.s, height: 38, paddingHorizontal: space.m, borderRadius: radius.pill, backgroundColor: c.surface },
-  map: { height: 260, borderRadius: radius.l, marginTop: space.l },
+  map: { height: 300, borderRadius: radius.l, marginTop: space.l },
 }));

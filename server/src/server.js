@@ -968,6 +968,9 @@ function tick() {
 }
 setInterval(tick, 5000);
 
+// Keep a local copy of useful places in Tunisia (hospitals, pharmacies, police…).
+geo.startPlacesSync();
+
 // Housekeeping: old notifications.
 setInterval(() => run('DELETE FROM notifications WHERE created_at < ?', now() - 30 * 86400e3), 3600e3).unref();
 

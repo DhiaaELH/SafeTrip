@@ -36,3 +36,10 @@ On the login screen, the Amira / Sana / Yassine buttons fill in the email and pa
 Recreate all test data: Settings → Test scenarios → "Reset the test data", or
 `ssh oracle "cd /opt/safetrip && DATA_DIR=/opt/safetrip/data node src/demo.js reset"`.
 Scenarios are enabled by `ENABLE_TEST_SCENARIOS=1` in the server's systemd service. Remove that line before a real launch.
+
+## Places nearby (hospitals, pharmacies, police…)
+
+The public OpenStreetMap query servers (Overpass) are often slow or saturated, so the server keeps its own copy of the useful places in Tunisia: hospitals, clinics, pharmacies, police, fuel, rest areas, and cafés/restaurants with opening hours. That's about 2,600 places, stored in the `places` table.
+- The copy refreshes every week in the background. If a refresh fails, the server retries after 15 min, 30 min, 1 h… up to 12 h.
+- A backup of the last full download is kept in `/opt/safetrip/data/places-seed.json`. It loads automatically if the table is empty.
+- Outside Tunisia, the server falls back to a live query.

@@ -1,13 +1,14 @@
 // Volunteer first-aider: opt in to receive anonymous alerts within 2 km.
 // Opened with ?lat=&lng=&distance= from a volunteer alert: shows where help is needed.
 import { useState } from 'react';
+import * as Location from 'expo-location';
 import { Linking, Pressable, Switch, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import MapView from '../../components/MapView';
 import { Button, Card, Header, IconTile, Row, Screen, Txt } from '../../components/ui';
-import { put } from '../../lib/api';
+import { post, put } from '../../lib/api';
+import { fmtDistance, fmtDuration } from '../../lib/geo';
 import { useAuth } from '../../lib/auth';
-import { openDirections } from '../../lib/directions';
 import { useI18n } from '../../lib/i18n';
 import { colors, makeStyles, radius, space } from '../../lib/theme';
 
@@ -18,6 +19,19 @@ export default function Volunteer() {
   const params = useLocalSearchParams();
   const [on, setOn] = useState(!!user?.is_volunteer);
   const target = params.lat ? { lat: Number(params.lat), lng: Number(params.lng) } : null;
+  const [me, setMe] = useState(null);
+  const [route, setRoute] = useState(null);
+
+  // "I'm going": draw the route from my position on the map, in the app.
+  const goHelp = async () => {
+    const perm = await Location.requestForegroundPermissionsAsync();
+    if (perm.status !== 'granted') return;
+    const l = (await Location.getLastKnownPositionAsync()) || (await Location.getCurrentPositionAsync({}));
+    if (!l) return;
+    const from = { lat: l.coords.latitude, lng: l.coords.longitude };
+    setMe(from);
+    post('/geo/route', { from, to: target, mode: 'pied' }).then(setRoute).catch(() => {});
+  };
 
   const toggle = async (v) => {
     setOn(v);
@@ -31,12 +45,18 @@ export default function Volunteer() {
         header={<Header title={t.volunteerAlert(params.distance || '?')} back />}
         footer={
           <>
-            <Button title={t.goHelp} icon="navigation" onPress={() => openDirections(target.lat, target.lng)} />
+            <Button title={t.goHelp} icon="navigation" onPress={goHelp} />
             <Button title={t.callNum('190')} icon="phone" variant="danger" onPress={() => Linking.openURL('tel:190')} />
           </>
         }
       >
-        <MapView style={s.map} dest={target} markers={[{ id: 'help', ...target, color: colors.red, radius: 80 }]} />
+        <MapView style={s.map} dest={target} me={me ? { ...me, color: colors.violet } : null} route={route?.points} markers={[{ id: 'help', ...target, color: colors.red, radius: 80 }]} />
+        {route && (
+          <Row gap={space.l} style={{ marginTop: space.m }}>
+            <Txt bold color={colors.text}>{fmtDistance(route.distance_m)}</Txt>
+            <Txt bold color={colors.text}>{fmtDuration(route.duration_s)}</Txt>
+          </Row>
+        )}
         <Card accent={colors.red} style={{ marginTop: space.l }}>
           <Txt color={colors.text}>{t.volunteerAlertSub}</Txt>
         </Card>

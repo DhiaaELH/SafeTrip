@@ -106,6 +106,19 @@ export default function Home() {
         </LinearGradient>
       )}
 
+      {/* Quick access to the two most useful emergency tools */}
+      <Row gap={space.s} style={{ marginTop: space.m }}>
+        {[
+          { href: '/urgence/guide', icon: 'book-open', color: colors.red, label: t.hub.guide },
+          { href: '/urgence/proximite', icon: 'map-pin', color: colors.green, label: t.hub.nearby },
+        ].map((q) => (
+          <Pressable key={q.href} onPress={() => router.push(q.href)} style={[s.quick, { backgroundColor: tint(q.color, 0.14), flexDirection: row }]} accessibilityRole="button">
+            <Icon name={q.icon} size={18} color={q.color} />
+            <Txt size="small" bold color={colors.text} numberOfLines={1} style={{ flexShrink: 1 }}>{q.label}</Txt>
+          </Pressable>
+        ))}
+      </Row>
+
       {/* Invitations (only when there are some) */}
       {pendingInv > 0 && (
         <Pressable onPress={() => router.navigate({ pathname: '/contacts', params: { view: 'follow' } })} style={[s.inviteRow, { flexDirection: row }]}>
@@ -151,6 +164,7 @@ const useStyles = makeStyles((c) => ({
   pulseDot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: c.white },
   search: { marginTop: space.l, height: 52, borderRadius: radius.m, backgroundColor: '#FFFFFF', alignItems: 'center', gap: space.m, paddingHorizontal: space.l },
   favChip: { alignItems: 'center', gap: space.s, height: 36, paddingHorizontal: space.m, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.18)' },
+  quick: { flex: 1, height: 48, alignItems: 'center', gap: space.s, paddingHorizontal: space.m, borderRadius: radius.m },
   inviteRow: { marginTop: space.l, alignItems: 'center', gap: space.m, padding: space.m, borderRadius: radius.l, backgroundColor: c.surface },
   inviteIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   person: { width: 96, alignItems: 'center', gap: 2, paddingVertical: space.m, borderRadius: radius.l, backgroundColor: c.surface },

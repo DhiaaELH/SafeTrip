@@ -91,7 +91,6 @@ export default function Login() {
               <Icon name="shield" size={40} color={WHITE} />
             </LinearGradient>
             <Txt size="hero" bold color={WHITE} center style={{ marginTop: space.l }}>SafeTrip</Txt>
-            <Txt size="small" color={SOFT} center>{t.appTagline}</Txt>
           </View>
 
           <Txt size="title" bold color={WHITE} center style={{ marginTop: space.xl }}>{isLogin ? t.welcomeTitle : t.register}</Txt>
@@ -145,10 +144,6 @@ export default function Login() {
             <Txt size="small" bold color={WHITE}>{t.emergencyNoLogin}</Txt>
           </Pressable>
 
-          <Row gap={space.s} align="flex-start" justify="center" style={{ marginTop: space.xl, paddingHorizontal: space.l }}>
-            <Icon name="shield" size={14} color={SOFT} style={{ marginTop: 2 }} />
-            <Txt size="small" color={FAINT} style={{ flexShrink: 1 }}>{t.privacyNote}</Txt>
-          </Row>
         </ScrollView>
       </KeyboardAvoidingView>
     </ImageBackground>

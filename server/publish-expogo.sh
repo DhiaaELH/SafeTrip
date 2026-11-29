@@ -6,9 +6,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../app"
 OUT=../.expogo-dist
 rm -rf "$OUT"
-CI=1 npx expo export --platform android --output-dir "$OUT"
+CI=1 npx expo export --platform android --no-bytecode --output-dir "$OUT"  # Expo Go runs plain JavaScript, not Hermes bytecode
 npx expo config --type public --json > "$OUT/expoConfig.json"
-rm -f "$OUT"/_expo/static/js/*/*.map
+rm -f "$OUT"/_expo/static/js/*/*.map "$OUT"/_expo/static/js/*/*.js.map
 REL=$(date +%Y%m%d-%H%M%S)
 tar czf - -C "$OUT" . | ssh oracle "
   set -e

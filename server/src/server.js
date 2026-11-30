@@ -81,6 +81,19 @@ function checkPassword(pw, stored) {
 }
 const newToken = (bytes = 32) => crypto.randomBytes(bytes).toString('base64url');
 
+// The person's real address. Requests that come through the Cloudflare relay (used because
+// some networks, e.g. a university Wi-Fi, block this server's IP) all arrive from Cloudflare,
+// so the relay passes the real address in x-client-ip. It is trusted only with the shared
+// secret RELAY_KEY (server setting + Cloudflare secret, never in the code).
+const RELAY_KEY = process.env.RELAY_KEY || '';
+function clientIp(req) {
+  const key = req.get('x-relay-key') || '';
+  if (RELAY_KEY && key.length === RELAY_KEY.length && crypto.timingSafeEqual(Buffer.from(key), Buffer.from(RELAY_KEY))) {
+    return req.get('x-client-ip') || req.ip;
+  }
+  return req.ip;
+}
+
 // Tiny rate limiter for login/register (per IP).
 const hits = new Map();
 function limit(key, max, windowMs) {
@@ -324,7 +337,7 @@ app.get('/config', (_req, res) => res.json({ rules: RULES, public_url: PUBLIC_UR
 app.post(
   '/auth/register',
   wrap((req, res) => {
-    limit('reg:' + req.ip, 10, 3600e3);
+    limit('reg:' + clientIp(req), 10, 3600e3);
     const name = str(req.body.name, { max: 60, required: true });
     const email = normEmail(str(req.body.email, { max: 120, required: true }));
     const phone = str(req.body.phone, { max: 30 });
@@ -364,7 +377,7 @@ app.post(
 app.post(
   '/auth/login',
   wrap((req, res) => {
-    limit('login:' + req.ip, 20, 900e3);
+    limit('login:' + clientIp(req), 20, 900e3);
     const email = normEmail(str(req.body.email, { max: 120, required: true }));
     const password = typeof req.body.password === 'string' ? req.body.password : '';
     const user = get('SELECT * FROM users WHERE email = ?', email);
@@ -535,7 +548,7 @@ app.get(
 app.get(
   '/geo/reverse',
   wrap(async (req, res) => {
-    limit('geo:' + req.ip, 300, 3600e3); // public (used by the emergency screens without an account)
+    limit('geo:' + clientIp(req), 300, 3600e3); // public (used by the emergency screens without an account)
     res.json(await geo.reverse(lat(req.query.lat), lng(req.query.lng)));
   }),
 );
@@ -1053,7 +1066,7 @@ app.get(
 // ---------- extra features (zones, places, weather, media, groups, volunteers, medical ID) ----------
 require('./features').register(app, {
   auth, wrap, fail, str, num, lat, lng, all, get, run, tx, db, now, notify, followerIds, canFollow, ownTrip,
-  hashPassword, hooks, PUBLIC_URL, geo, limit,
+  hashPassword, hooks, PUBLIC_URL, geo, limit, clientIp,
 });
 
 // ---------- test scenarios (mock users) ----------

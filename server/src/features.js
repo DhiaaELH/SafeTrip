@@ -14,7 +14,7 @@ const MEDIA_KINDS = ['plaque', 'audio', 'video', 'photo'];
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/aac': 'aac', 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
 
 function register(app, c) {
-  const { auth, wrap, fail, str, num, lat, lng, all, get, run, tx, now, notify, followerIds, canFollow, ownTrip, hashPassword, hooks, geo, limit } = c;
+  const { auth, wrap, fail, str, num, lat, lng, all, get, run, tx, now, notify, followerIds, canFollow, ownTrip, hashPassword, hooks, geo, limit, clientIp } = c;
 
   // ---------- medical ID ----------
   const MED_FIELDS = ['blood', 'allergies', 'medications', 'conditions', 'notes', 'emergency_name', 'emergency_phone'];
@@ -91,7 +91,7 @@ function register(app, c) {
     '/geo/places',
     wrap(async (req, res) => {
       // Public: the emergency screens work without an account.
-      limit('geo:' + req.ip, 300, 3600e3);
+      limit('geo:' + clientIp(req), 300, 3600e3);
       const cat = str(req.query.cat, { max: 20, required: true });
       try {
         res.json({ places: await geo.places(lat(req.query.lat), lng(req.query.lng), cat) });

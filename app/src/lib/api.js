@@ -1,5 +1,5 @@
 // Talks to the SafeTrip server on Oracle Cloud.
-import { API_URL } from './config';
+import { API_URL, DIRECT_URL } from './config';
 
 let token = null;
 let onUnauthorized = () => {};
@@ -20,12 +20,16 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = 'GET', body, timeout = 15000 } = {}) {
+// Server addresses to try, in order: the relay, then the server itself (when they differ).
+// The one that answered last is tried first next time.
+const BASES = [...new Set([API_URL, DIRECT_URL])];
+let baseIndex = 0;
+
+async function send(base, path, method, body, timeout) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
-  let res;
   try {
-    res = await fetch(API_URL + path, {
+    return await fetch(base + path, {
       method,
       headers: {
         Accept: 'application/json',
@@ -35,11 +39,24 @@ export async function api(path, { method = 'GET', body, timeout = 15000 } = {}) 
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
-  } catch {
-    throw new ApiError('network', 0);
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function api(path, { method = 'GET', body, timeout = 15000 } = {}) {
+  let res;
+  for (let i = 0; i < BASES.length && !res; i++) {
+    const idx = (baseIndex + i) % BASES.length;
+    try {
+      // With a second address to try, give the first one less time.
+      res = await send(BASES[idx], path, method, body, BASES.length > 1 && i === 0 ? Math.min(timeout, 8000) : timeout);
+      baseIndex = idx;
+    } catch {
+      // unreachable: try the next address
+    }
+  }
+  if (!res) throw new ApiError('network', 0);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && token) onUnauthorized();

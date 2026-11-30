@@ -6,7 +6,7 @@ export const DIRECT_URL = 'https://92-6-62-221.sslip.io';
 // Cloudflare relay (relay/worker.js): forwards everything to the server above. Used first,
 // because some networks (e.g. a university Wi-Fi) block the server's IP address.
 // Leave empty to talk to the server directly.
-export const RELAY_URL = '';
+export const RELAY_URL = 'https://safetrip.dhiafkiri7vr.workers.dev';
 
 export const API_URL = RELAY_URL || DIRECT_URL;
 

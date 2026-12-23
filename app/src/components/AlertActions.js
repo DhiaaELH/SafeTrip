@@ -1,7 +1,7 @@
 // What the traveller sees once an alert has gone out: who received the SOS
 // message in SafeTrip, a button to call the police, and "I'm safe now".
 import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 import AlertRecorder from './AlertRecorder';
 import PinModal from './PinModal';
 import { Button, Card, Divider, Icon, Row, Txt } from './ui';
@@ -9,6 +9,7 @@ import { useAuth } from '../lib/auth';
 import { EMERGENCY_NUMBER } from '../lib/config';
 import { useI18n } from '../lib/i18n';
 import { colors, space, useTheme } from '../lib/theme';
+import { callNumber } from '../lib/links';
 
 export default function AlertActions({ trip, onSafe }) {
   useTheme();
@@ -54,7 +55,7 @@ export default function AlertActions({ trip, onSafe }) {
           })}
         </Card>
       ) : null}
-      <Button title={t.call197} icon="phone" variant="danger" onPress={() => Linking.openURL(`tel:${EMERGENCY_NUMBER}`)} />
+      <Button title={t.call197} icon="phone" variant="danger" onPress={() => callNumber(EMERGENCY_NUMBER)} />
       {onSafe && (
         <Button
           title={t.imSafeNow}

@@ -4,11 +4,14 @@ const express = require('express');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { db, tx } = require('./db');
+const { db, tx, tokenHash } = require('./db');
 const geo = require('./geo');
 const { trackPage } = require('./trackPage');
 
 const PORT = Number(process.env.PORT || 3000);
+// Online, only Caddy talks to this server, from the same machine. HOST=0.0.0.0 opens it to the
+// local network, to try the app on a phone with a server running on your own computer.
+const HOST = process.env.HOST || '127.0.0.1';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 
@@ -26,6 +29,17 @@ const RULES = {
 const app = express();
 const hooks = {}; // filled by features.js (e.g. volunteers)
 app.set('trust proxy', 'loopback');
+app.disable('x-powered-by');
+// Security headers on every answer. The tracking page sets its own content policy.
+app.use((_req, res, next) => {
+  res.set({
+    'Strict-Transport-Security': 'max-age=31536000',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+  });
+  next();
+});
 app.use(express.json({ limit: '200kb' }));
 
 // ---------- helpers ----------
@@ -80,6 +94,14 @@ function checkPassword(pw, stored) {
   return crypto.timingSafeEqual(hash, Buffer.from(hashHex, 'hex'));
 }
 const newToken = (bytes = 32) => crypto.randomBytes(bytes).toString('base64url');
+// The database only keeps a fingerprint of each session token: a stolen copy of the
+// database cannot be used to log in as someone else.
+const SESSION_MAX_AGE = 90 * 86400e3;
+function openSession(userId) {
+  const token = newToken();
+  run('INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)', tokenHash(token), userId, now());
+  return token;
+}
 
 // The person's real address. Requests that come through the Cloudflare relay (used because
 // some networks, e.g. a university Wi-Fi, block this server's IP) all arrive from Cloudflare,
@@ -94,15 +116,17 @@ function clientIp(req) {
   return req.ip;
 }
 
-// Tiny rate limiter for login/register (per IP).
+// Tiny rate limiter (login and register per IP, PIN per account).
+// RATE_LIMIT_FACTOR is only for the automated tests, which create many accounts at once.
+const LIMIT_FACTOR = Number(process.env.RATE_LIMIT_FACTOR) || 1;
 const hits = new Map();
-function limit(key, max, windowMs) {
+function limit(key, max, windowMs, factor = LIMIT_FACTOR) {
   const t = now();
   const h = hits.get(key) || { n: 0, reset: t + windowMs };
   if (t > h.reset) Object.assign(h, { n: 0, reset: t + windowMs });
   h.n++;
   hits.set(key, h);
-  if (h.n > max) fail(429, 'trop_de_tentatives');
+  if (h.n > max * factor) fail(429, 'trop_de_tentatives');
 }
 setInterval(() => {
   const t = now();
@@ -121,7 +145,9 @@ const wrap = (fn) => (req, res, next) => {
 function auth(req, _res, next) {
   const h = req.get('authorization') || '';
   const token = h.startsWith('Bearer ') ? h.slice(7) : null;
-  const row = token && get('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?', token);
+  const row =
+    token &&
+    get('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.created_at > ?', tokenHash(token), now() - SESSION_MAX_AGE);
   if (!row) return next(new HttpError(401, 'non_connecte'));
   req.user = row;
   req.token = token;
@@ -144,6 +170,8 @@ const publicUser = (u) => ({
 function checkPin(user, pin) {
   if (!user.safe_pin_hash) return 'none';
   const p = typeof pin === 'string' ? pin : '';
+  // A 4-digit PIN must not be guessable: 10 tries per 15 minutes. While blocked, the alert stays open.
+  if (p) limit('pin:' + user.id, 10, 900e3, 1);
   if (p && checkPassword(p, user.safe_pin_hash)) return 'ok';
   if (p && user.duress_pin_hash && checkPassword(p, user.duress_pin_hash)) return 'duress';
   return 'bad';
@@ -345,7 +373,7 @@ app.post(
     if (!isEmail(email)) fail(400, 'email_invalide');
     if (password.length < 8) fail(400, 'mot_de_passe_court');
     if (get('SELECT 1 FROM users WHERE email = ?', email)) fail(409, 'email_deja_utilise');
-    const token = newToken();
+    let token;
     const user = tx(() => {
       const r = run(
         'INSERT INTO users (email, name, phone, password_hash, created_at) VALUES (?, ?, ?, ?, ?)',
@@ -356,7 +384,7 @@ app.post(
         now(),
       );
       const id = Number(r.lastInsertRowid);
-      run('INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)', token, id, now());
+      token = openSession(id);
       // People who already added this email as a trusted contact now get the invitation.
       const pending = all(
         `SELECT c.id, c.owner_id, u.name AS owner_name FROM contacts c JOIN users u ON u.id = c.owner_id
@@ -382,14 +410,13 @@ app.post(
     const password = typeof req.body.password === 'string' ? req.body.password : '';
     const user = get('SELECT * FROM users WHERE email = ?', email);
     if (!user || !checkPassword(password, user.password_hash)) fail(401, 'identifiants_incorrects');
-    const token = newToken();
-    run('INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)', token, user.id, now());
+    const token = openSession(user.id);
     res.json({ token, user: publicUser(user) });
   }),
 );
 
 app.post('/auth/logout', auth, (req, res) => {
-  run('DELETE FROM sessions WHERE token = ?', req.token);
+  run('DELETE FROM sessions WHERE token = ?', tokenHash(req.token));
   res.json({ ok: true });
 });
 
@@ -955,10 +982,12 @@ function publicTrip(token) {
   return t;
 }
 
+const TRACK_CSP =
+  "default-src 'none'; script-src 'unsafe-inline' https://unpkg.com; style-src 'unsafe-inline' https://unpkg.com; img-src 'self' data: https://unpkg.com; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 app.get('/t/:token', (req, res) => {
   const t = publicTrip(req.params.token);
   res.set('Cache-Control', 'no-store');
-  res.set('Referrer-Policy', 'no-referrer');
+  res.set('Content-Security-Policy', TRACK_CSP);
   res.type('html').send(trackPage(t ? req.params.token : null));
 });
 
@@ -970,8 +999,11 @@ app.get('/t/:token/data', (req, res) => {
   if (!t.share_active) {
     return res.json({ active: false, status: t.status, end_reason: t.end_reason, traveler: owner.name, dest: t.dest_label, ended_at: t.ended_at });
   }
+  // Anyone holding the link can open it: only send what the tracking page shows (no contact
+  // list, no recordings, no medical ID).
   const v = liveView(t);
-  res.json({ active: true, ...v, traveler: owner });
+  const { contacts, options, group_id, share_url, ...trip } = v.trip;
+  res.json({ active: true, trip, trail: v.trail, anomaly: v.anomaly, alerts: v.alerts, traveler: owner, server_time: v.server_time });
 });
 
 // ---------- background checks (every 5 s) ----------
@@ -1003,8 +1035,11 @@ setInterval(tick, 5000);
 // Keep a local copy of useful places in Tunisia (hospitals, pharmacies, police…).
 geo.startPlacesSync();
 
-// Housekeeping: old notifications.
-setInterval(() => run('DELETE FROM notifications WHERE created_at < ?', now() - 30 * 86400e3), 3600e3).unref();
+// Housekeeping: old notifications and expired sessions.
+setInterval(() => {
+  run('DELETE FROM notifications WHERE created_at < ?', now() - 30 * 86400e3);
+  run('DELETE FROM sessions WHERE created_at < ?', now() - SESSION_MAX_AGE);
+}, 3600e3).unref();
 
 // ---------- map tiles ----------
 // The app's map images come from OpenStreetMap through our server. This way the
@@ -1081,4 +1116,4 @@ app.use((err, req, res, _next) => {
   res.status(500).json({ error: 'erreur_serveur' });
 });
 
-app.listen(PORT, '127.0.0.1', () => console.log(`SafeTrip API on 127.0.0.1:${PORT} (public: ${PUBLIC_URL})`));
+app.listen(PORT, HOST, () => console.log(`SafeTrip API on ${HOST}:${PORT} (public: ${PUBLIC_URL})`));

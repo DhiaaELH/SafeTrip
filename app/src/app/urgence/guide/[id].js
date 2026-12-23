@@ -1,6 +1,6 @@
 // One first-aid situation, step by step: a big illustration and one short sentence per step.
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Illustration from '../../../components/illustrations/Illustration';
 import { Button, Header, Icon, Row, Screen, Txt } from '../../../components/ui';
@@ -8,6 +8,7 @@ import { topicById } from '../../../lib/firstaid';
 import { useI18n } from '../../../lib/i18n';
 import { say, stopSpeaking } from '../../../lib/speak';
 import { colors, makeStyles, radius, space } from '../../../lib/theme';
+import { callNumber } from '../../../lib/links';
 
 export default function GuideTopic() {
   const s = useStyles();
@@ -32,14 +33,14 @@ export default function GuideTopic() {
       footer={
         <>
           <Row gap={space.s}>
-            <Button title={t.prev} variant="secondary" icon="arrow-left" disabled={i === 0} onPress={() => setI(i - 1)} style={{ flex: 1 }} />
+            <Button title={t.prev} variant="secondary" icon="arrow-left" disabled={i === 0} onPress={() => setI(i - 1)} compact style={{ flex: 1 }} />
             {last ? (
               <Button title={t.done} icon="check" onPress={() => router.back()} style={{ flex: 1.4 }} />
             ) : (
               <Button title={t.next} iconRight="arrow-right" onPress={() => setI(i + 1)} style={{ flex: 1.4 }} />
             )}
           </Row>
-          <Button title={t.callNum(topic.call)} icon="phone" variant="danger" onPress={() => Linking.openURL(`tel:${topic.call}`)} />
+          <Button title={t.callNum(topic.call)} icon="phone" variant="danger" onPress={() => callNumber(topic.call)} />
         </>
       }
     >

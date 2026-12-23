@@ -1,7 +1,7 @@
 // CPR coach: a 110-per-minute metronome (sound + vibration), a 30-compression counter,
 // a pause for 2 rescue breaths (or hands-only), and the elapsed time.
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Linking, Pressable, Switch, Vibration, View } from 'react-native';
+import { Animated, Pressable, Switch, Vibration, View } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import Illustration from '../../components/illustrations/Illustration';
@@ -9,6 +9,7 @@ import { Button, Header, Num, Row, Screen, Txt } from '../../components/ui';
 import { useI18n } from '../../lib/i18n';
 import { say } from '../../lib/speak';
 import { colors, makeStyles, radius, space } from '../../lib/theme';
+import { callNumber } from '../../lib/links';
 
 const BPM = 110;
 const BEAT_MS = Math.round(60000 / BPM);
@@ -109,7 +110,7 @@ export default function CprCoach() {
           ) : (
             <Button title={t.cprStart} icon="play" variant="danger" big onPress={start} />
           )}
-          <Button title={t.callNum('190')} icon="phone" variant="ghost" onPress={() => Linking.openURL('tel:190')} />
+          <Button title={t.callNum('190')} icon="phone" variant="ghost" onPress={() => callNumber('190')} />
         </>
       }
     >

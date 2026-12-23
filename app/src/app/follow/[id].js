@@ -1,17 +1,18 @@
 // "Vue compagnon": a trusted contact follows the traveller's trip.
 import { useEffect, useState } from 'react';
-import { Image, Linking, View } from 'react-native';
+import { Image, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { post } from '../../lib/api';
 import MapView from '../../components/MapView';
 import { getToken } from '../../lib/api';
-import { mediaUrl } from '../../lib/upload';
+import { openMedia } from '../../lib/upload';
 import { API_URL } from '../../lib/config';
 import { Badge, Button, Card, Empty, Header, Icon, Num, Row, Screen, Txt } from '../../components/ui';
 import { EMERGENCY_NUMBER } from '../../lib/config';
 import { useI18n } from '../../lib/i18n';
 import { colors, makeStyles, radius, safetyColor, space } from '../../lib/theme';
 import { useData } from '../../lib/useData';
+import { callNumber } from '../../lib/links';
 
 export default function Follow() {
   const styles = useStyles();
@@ -70,13 +71,13 @@ export default function Follow() {
       header={<Header title={t.companionView} subtitle={name} back right={<View style={{ paddingRight: space.s }}><Badge text={trip.safety === 'ALERTE' ? t.statusAlert : trip.safety === 'VERIFICATION' ? t.statusChecking : t.statusSafe} color={color} /></View>} />}
       footer={
         <>
-          {alerts.length > 0 && <Button title={t.call197} icon="phone" variant="danger" onPress={() => Linking.openURL(`tel:${EMERGENCY_NUMBER}`)} />}
+          {alerts.length > 0 && <Button title={t.call197} icon="phone" variant="danger" onPress={() => callNumber(EMERGENCY_NUMBER)} />}
           <Row gap={space.s}>
             {phone ? (
-              <Button title={t.callTraveler(name.split(' ')[0])} icon="phone" variant={alerts.length ? 'secondary' : 'primary'} style={{ flex: 1.4 }} onPress={() => Linking.openURL(`tel:${phone}`)} />
+              <Button title={t.callTraveler(name.split(' ')[0])} icon="phone" variant={alerts.length ? 'secondary' : 'primary'} compact style={{ flex: 1 }} onPress={() => callNumber(phone)} />
             ) : null}
             <Button title={asked ? t.askOkSent : t.askOk} icon={asked ? 'check' : 'message-circle'} variant={phone ? 'secondary' : 'primary'}
-              style={{ flex: 1, paddingHorizontal: space.m }} onPress={askOk} />
+              compact style={{ flex: 1 }} onPress={askOk} />
           </Row>
         </>
       }
@@ -148,7 +149,7 @@ export default function Follow() {
               <Row key={m.id} style={{ marginTop: space.s }}>
                 <Icon name={m.kind === 'video' ? 'video' : 'mic'} size={18} color={colors.red} />
                 <Txt color={colors.text} style={{ flex: 1 }}>{time(m.created_at)}</Txt>
-                <Button title={t.openMedia} variant="soft" style={{ minHeight: 40 }} onPress={() => Linking.openURL(mediaUrl(m.id))} />
+                <Button title={t.openMedia} variant="soft" style={{ minHeight: 40 }} onPress={() => openMedia(m.id).catch(() => {})} />
               </Row>
             ))}
           </Card>

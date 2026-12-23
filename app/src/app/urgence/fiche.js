@@ -2,13 +2,14 @@
 // logging in, for rescuers) and, when logged in, on the server so it can be sent to
 // the trusted contacts with an alert (if the user allows it).
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, Switch, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 import { Button, Card, Divider, Header, IconTile, Input, Row, Screen, Txt } from '../../components/ui';
 import { get, put } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useI18n } from '../../lib/i18n';
 import { usePrefs } from '../../lib/prefs';
 import { colors, makeStyles, radius, space } from '../../lib/theme';
+import { callNumber } from '../../lib/links';
 
 const FIELDS = ['blood', 'allergies', 'medications', 'conditions', 'notes', 'emergency_name', 'emergency_phone'];
 const ICONS = { blood: 'droplet', allergies: 'alert-circle', medications: 'package', conditions: 'activity', notes: 'file-text', emergency_name: 'user', emergency_phone: 'phone' };
@@ -96,7 +97,7 @@ export default function MedicalId() {
                 {i > 0 && <Divider />}
                 <Pressable
                   disabled={f !== 'emergency_phone'}
-                  onPress={() => Linking.openURL(`tel:${String(med[f]).replace(/[^+0-9]/g, '')}`)}
+                  onPress={() => callNumber(med[f])}
                   style={[s.item, { flexDirection: row }]}
                 >
                   <IconTile name={ICONS[f]} color={f.startsWith('emergency') ? colors.green : colors.red} size={36} />

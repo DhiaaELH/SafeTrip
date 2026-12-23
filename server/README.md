@@ -10,6 +10,15 @@ The backend (Node.js + SQLite) runs on the project's Oracle Cloud server at `htt
 - HTTPS comes from Caddy and Let's Encrypt. The `sslip.io` name points to the server's IP address.
 - If the server's public IP changes, update `app/src/lib/config.js`, `/etc/caddy/Caddyfile` and `PUBLIC_URL` in `/etc/systemd/system/safetrip.service`.
 
+## Running it on a computer
+
+```bash
+npm install
+npm start          # http://localhost:3000/health
+npm test
+```
+Needs Node 22 or later. `HOST=0.0.0.0` lets phones on the same Wi-Fi reach it, and `ENABLE_TEST_SCENARIOS=1 node src/demo.js reset` creates the test accounts. To point the app at it, see the main `README.md`.
+
 ## Test accounts and scenarios
 
 Mock accounts live on the server (test data only). The password for all of them is **`SafeTrip2026`**.

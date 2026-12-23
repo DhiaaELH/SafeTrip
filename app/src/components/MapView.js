@@ -10,6 +10,7 @@ import { WebView } from 'react-native-webview';
 import { Icon } from './ui';
 import { LEAFLET_CSS, LEAFLET_JS } from './leafletAssets';
 import { API_URL } from '../lib/config';
+import { lockedWebView } from '../lib/webview';
 import { colors, makeStyles, radius, space, useTheme } from '../lib/theme';
 
 // The map always uses the light OpenStreetMap style, whatever the app theme.
@@ -56,7 +57,12 @@ function drawMarkers(list) {
   (list || []).forEach(function (m) {
     if (m.radius) L.circle([m.lat, m.lng], { radius: m.radius, color: m.color, weight: 1, fillColor: m.color, fillOpacity: 0.18 }).addTo(markersL);
     var mk = L.marker([m.lat, m.lng], { icon: pin(m.color, m.size || 16, false) }).addTo(markersL);
-    if (m.label) mk.bindTooltip(m.label, { direction: 'top', offset: [0, -8] });
+    if (m.label) {
+      // Names come from OpenStreetMap: show them as plain text, never as HTML.
+      var tip = document.createElement('span');
+      tip.textContent = m.label;
+      mk.bindTooltip(tip, { direction: 'top', offset: [0, -8] });
+    }
     mk.on('click', function () { post({ type: 'marker', id: m.id }); });
   });
 }
@@ -191,7 +197,7 @@ const MapView = forwardRef(function MapView(
       <WebView
         ref={web}
         source={{ html, baseUrl: API_URL + '/' }}
-        originWhitelist={['*']}
+        {...lockedWebView}
         onMessage={onMessage}
         style={styles.web}
         javaScriptEnabled
@@ -199,7 +205,6 @@ const MapView = forwardRef(function MapView(
         nestedScrollEnabled
         scrollEnabled={false}
         overScrollMode="never"
-        setSupportMultipleWindows={false}
         cacheEnabled
         cacheMode="LOAD_CACHE_ELSE_NETWORK"
       />

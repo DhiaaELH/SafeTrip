@@ -10,7 +10,7 @@ function trackPage(token) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>SafeTrip · Suivi de trajet</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
   :root { --bg:#0B0F17; --surface:#131A26; --line:#222C3D; --text:#F2F5FA; --muted:rgba(242,245,250,.64);
           --blue:#3B82F6; --green:#22C55E; --orange:#F59E0B; --red:#EF4444; }
@@ -44,7 +44,7 @@ function trackPage(token) {
   <div id="details"></div>
   <p class="muted foot">SafeTrip ne remplace pas les services d'urgence. En cas de danger : 197 (police), 190 (SAMU), 198 (protection civile).</p>
 </div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 const TOKEN = ${JSON.stringify(safeToken)};
 const $ = (id) => document.getElementById(id);

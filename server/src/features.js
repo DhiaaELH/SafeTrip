@@ -192,23 +192,47 @@ function register(app, c) {
     }),
   );
   // Media files: allowed for the traveller and the contacts following the trip.
-  // The session token can be passed as ?token= so a browser or player can open the file.
-  app.get(
-    '/media/:id',
-    (req, _res, next) => {
-      if (req.query.token && !req.get('authorization')) req.headers.authorization = `Bearer ${req.query.token}`;
-      next();
-    },
+  // A browser or player cannot send the session token, so the app asks for a link that is
+  // signed for this one file and works for 5 minutes. The session token never goes in a URL
+  // (URLs end up in browser history and server logs).
+  const MEDIA_KEY = crypto.randomBytes(32); // new key at each start: old links simply stop working
+  const LINK_MS = 5 * 60e3;
+  const signMedia = (id, exp) => crypto.createHmac('sha256', MEDIA_KEY).update(`${id}:${exp}`).digest('base64url');
+  const validLink = (id, exp, sig) => {
+    const good = Buffer.from(signMedia(id, exp));
+    const given = Buffer.from(String(sig || ''));
+    return Number(exp) > now() && given.length === good.length && crypto.timingSafeEqual(given, good);
+  };
+  const mediaFor = (req) => {
+    const m = get('SELECT * FROM media WHERE id = ?', Number(req.params.id));
+    if (!m) fail(404, 'introuvable');
+    if (!canSeeTrip(req.user.id, get('SELECT * FROM trips WHERE id = ?', m.trip_id))) fail(403, 'acces_refuse');
+    return m;
+  };
+  const sendMedia = (res, m) => {
+    res.type(m.mime);
+    res.set('Cache-Control', 'private, max-age=300');
+    res.set('Content-Security-Policy', "default-src 'none'; media-src 'self'; img-src 'self'; sandbox");
+    res.sendFile(path.join(MEDIA_DIR, m.file));
+  };
+  app.post(
+    '/media/:id/link',
     auth,
     wrap((req, res) => {
+      const m = mediaFor(req);
+      const exp = now() + LINK_MS;
+      res.json({ path: `/media/${m.id}?exp=${exp}&sig=${signMedia(m.id, exp)}`, expires_at: exp });
+    }),
+  );
+  app.get(
+    '/media/:id',
+    (req, res, next) => (req.query.sig ? next() : auth(req, res, next)),
+    wrap((req, res) => {
+      if (!req.query.sig) return sendMedia(res, mediaFor(req));
+      if (!validLink(Number(req.params.id), String(req.query.exp || ''), req.query.sig)) fail(401, 'lien_expire');
       const m = get('SELECT * FROM media WHERE id = ?', Number(req.params.id));
       if (!m) fail(404, 'introuvable');
-      const t = get('SELECT * FROM trips WHERE id = ?', m.trip_id);
-      if (!canSeeTrip(req.user.id, t)) fail(403, 'acces_refuse');
-      res.type(m.mime);
-      res.set('Cache-Control', 'private, max-age=3600');
-      res.set('X-Content-Type-Options', 'nosniff');
-      res.sendFile(path.join(MEDIA_DIR, m.file));
+      return sendMedia(res, m);
     }),
   );
 

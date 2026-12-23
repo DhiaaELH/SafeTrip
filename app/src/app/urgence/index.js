@@ -1,6 +1,6 @@
 // Emergency hub: quick calls, then every emergency tool. Works without an account.
 import { useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Header, Icon, IconTile, Row, Screen, Txt } from '../../components/ui';
@@ -9,6 +9,7 @@ import { KEYWORDS } from '../../lib/firstaid';
 import { useI18n } from '../../lib/i18n';
 import { SpeechRecognition } from '../../lib/native';
 import { colors, glow, makeStyles, radius, space } from '../../lib/theme';
+import { callNumber } from '../../lib/links';
 
 const QUICK = [
   { num: '190', key: 'samu', icon: 'plus-square' },
@@ -66,7 +67,7 @@ export default function EmergencyHub() {
       <LinearGradient colors={[colors.red, '#C21E4A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.callCard, glow(colors.red, 0.7)]}>
         <Row gap={space.s}>
           {QUICK.map((q) => (
-            <Pressable key={q.num} onPress={() => Linking.openURL(`tel:${q.num}`)} style={s.callBtn} accessibilityRole="button" accessibilityLabel={t.callNum(q.num)}>
+            <Pressable key={q.num} onPress={() => callNumber(q.num)} style={s.callBtn} accessibilityRole="button" accessibilityLabel={t.callNum(q.num)}>
               <Icon name={q.icon} size={20} color={colors.white} />
               <Txt size="title" bold color={colors.white} center>{q.num}</Txt>
               <Txt size="small" color="rgba(255,255,255,0.85)" center numberOfLines={1}>{t.num[q.key].split(' – ')[0]}</Txt>

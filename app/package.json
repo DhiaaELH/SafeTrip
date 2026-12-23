@@ -44,10 +44,18 @@
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
-    "start:tunnel": "expo start --tunnel"
+    "start:tunnel": "expo start --tunnel",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/*.test.mjs"
   },
   "private": true,
   "devDependencies": {
     "leaflet": "^1.9.4"
+  },
+  "expo": {
+    "autolinking": {
+      "exclude": [
+        "@expo/dom-webview"
+      ]
+    }
   }
 }

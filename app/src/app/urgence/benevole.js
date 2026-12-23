@@ -2,7 +2,7 @@
 // Opened with ?lat=&lng=&distance= from a volunteer alert: shows where help is needed.
 import { useState } from 'react';
 import * as Location from 'expo-location';
-import { Linking, Pressable, Switch, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import MapView from '../../components/MapView';
 import { Button, Card, Header, IconTile, Row, Screen, Txt } from '../../components/ui';
@@ -11,6 +11,7 @@ import { fmtDistance, fmtDuration } from '../../lib/geo';
 import { useAuth } from '../../lib/auth';
 import { useI18n } from '../../lib/i18n';
 import { colors, makeStyles, radius, space } from '../../lib/theme';
+import { callNumber } from '../../lib/links';
 
 export default function Volunteer() {
   const s = useStyles();
@@ -46,7 +47,7 @@ export default function Volunteer() {
         footer={
           <>
             <Button title={t.goHelp} icon="navigation" onPress={goHelp} />
-            <Button title={t.callNum('190')} icon="phone" variant="danger" onPress={() => Linking.openURL('tel:190')} />
+            <Button title={t.callNum('190')} icon="phone" variant="danger" onPress={() => callNumber('190')} />
           </>
         }
       >

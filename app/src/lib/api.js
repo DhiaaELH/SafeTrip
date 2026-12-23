@@ -24,6 +24,7 @@ export class ApiError extends Error {
 // The one that answered last is tried first next time.
 const BASES = [...new Set([API_URL, DIRECT_URL])];
 let baseIndex = 0;
+export const currentBase = () => BASES[baseIndex];
 
 async function send(base, path, method, body, timeout) {
   const controller = new AbortController();

@@ -1,6 +1,6 @@
 // Breakdown: safety checklist, insurer assistance number, tell my contacts (during a trip).
 import { useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Location from 'expo-location';
 import { Button, Card, Divider, Header, Icon, Input, Row, Screen, Section, Txt } from '../../components/ui';
@@ -9,6 +9,7 @@ import { useI18n } from '../../lib/i18n';
 import { useAccountPrefs } from '../../lib/prefs';
 import { useTrip } from '../../lib/tracking';
 import { colors, makeStyles, space } from '../../lib/theme';
+import { callNumber } from '../../lib/links';
 
 export default function Breakdown() {
   const s = useStyles();
@@ -47,7 +48,7 @@ export default function Breakdown() {
       <Section title={t.assistanceNumber}>
         <Row gap={space.s}>
           <Input style={{ flex: 1 }} value={acc.assistanceNumber} onChangeText={(v) => setAcc('assistanceNumber', v)} keyboardType="phone-pad" icon="phone" placeholder="+216 …" />
-          <Button title="" icon="phone" variant="safe" disabled={!num} onPress={() => Linking.openURL(`tel:${num}`)} style={{ width: 64 }} />
+          <Button title="" icon="phone" variant="safe" disabled={!num} onPress={() => callNumber(num)} style={{ width: 64 }} />
         </Row>
       </Section>
 

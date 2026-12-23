@@ -2,6 +2,7 @@
 const { DatabaseSync } = require('node:sqlite');
 const path = require('node:path');
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -201,6 +202,13 @@ CREATE TABLE IF NOT EXISTS group_members (
 );
 `);
 
+// Session tokens are stored as SHA-256 fingerprints (64 hex characters). Sessions opened by
+// an older version were stored as is (43 characters): convert them, so nobody is logged out.
+const tokenHash = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
+for (const { token } of db.prepare('SELECT token FROM sessions WHERE length(token) = 43').all()) {
+  db.prepare('UPDATE sessions SET token = ? WHERE token = ?').run(tokenHash(token), token);
+}
+
 function tx(fn) {
   db.exec('BEGIN');
   try {
@@ -213,4 +221,4 @@ function tx(fn) {
   }
 }
 
-module.exports = { db, tx };
+module.exports = { db, tx, tokenHash };

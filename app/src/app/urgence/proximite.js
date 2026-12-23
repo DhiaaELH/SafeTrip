@@ -2,7 +2,7 @@
 // community-reported danger zones. Tapping a place shows it on the map in the app,
 // with the route from my position (no external map app).
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
 import MapView from '../../components/MapView';
@@ -13,6 +13,7 @@ import { useAuth } from '../../lib/auth';
 import { fmtDistance, fmtDuration } from '../../lib/geo';
 import { useI18n } from '../../lib/i18n';
 import { colors, makeStyles, radius, space } from '../../lib/theme';
+import { callNumber } from '../../lib/links';
 
 const CATS = [
   { key: 'hopital', icon: 'plus-square', color: 'red' },
@@ -155,7 +156,7 @@ export default function Nearby() {
             )}
           </Row>
           {selected.phone ? (
-            <Button title={`${t.call} · ${selected.phone}`} icon="phone" variant="safe" onPress={() => Linking.openURL(`tel:${selected.phone.replace(/[^+0-9]/g, '')}`)} />
+            <Button title={`${t.call} · ${selected.phone}`} icon="phone" variant="safe" onPress={() => callNumber(selected.phone)} />
           ) : null}
         </Card>
       )}
@@ -203,7 +204,7 @@ export default function Nearby() {
                   onPress={() => select(p)}
                   right={
                     <Row gap={0}>
-                      {p.phone ? <IconButton name="phone" color={colors.green} onPress={() => Linking.openURL(`tel:${p.phone.replace(/[^+0-9]/g, '')}`)} plain /> : null}
+                      {p.phone ? <IconButton name="phone" color={colors.green} onPress={() => callNumber(p.phone)} plain /> : null}
                       <IconButton name="map" color={p.id === selected?.id ? colors.white : colors.violet} onPress={() => select(p)} plain label={t.goThere} style={p.id === selected?.id ? { backgroundColor: colors.violet, borderRadius: 14 } : undefined} />
                     </Row>
                   }

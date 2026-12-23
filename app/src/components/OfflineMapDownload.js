@@ -7,6 +7,7 @@ import * as Location from 'expo-location';
 import { WebView } from 'react-native-webview';
 import { Button, Txt } from './ui';
 import { API_URL } from '../lib/config';
+import { lockedWebView } from '../lib/webview';
 import { useI18n } from '../lib/i18n';
 import { colors, space } from '../lib/theme';
 
@@ -48,7 +49,7 @@ export default function OfflineMapDownload() {
         <View style={{ width: 1, height: 1, opacity: 0 }}>
           <WebView
             source={{ html: PAGE(center.lat, center.lng), baseUrl: API_URL + '/' }}
-            originWhitelist={['*']}
+            {...lockedWebView}
             cacheEnabled
             cacheMode="LOAD_DEFAULT"
             onMessage={(e) => {

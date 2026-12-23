@@ -1,12 +1,13 @@
 // Emergency numbers + "what to say": a ready script with my exact address and GPS position.
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import * as Location from 'expo-location';
 import { Card, Divider, Header, Icon, IconTile, ListItem, Num, Row, Screen, Txt } from '../../components/ui';
 import { get } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { say, stopSpeaking } from '../../lib/speak';
 import { colors, makeStyles, radius, space } from '../../lib/theme';
+import { callNumber } from '../../lib/links';
 
 const NUMBERS = [
   { num: '190', key: 'samu', icon: 'plus-square', color: 'red' },
@@ -53,7 +54,7 @@ export default function Numbers() {
               icon={n.icon}
               iconColor={colors[n.color]}
               title={t.num[n.key]}
-              onPress={() => Linking.openURL(`tel:${n.num}`)}
+              onPress={() => callNumber(n.num)}
               right={
                 <View style={[s.numPill, { backgroundColor: colors[n.color] }]}>
                   <Icon name="phone" size={14} color={colors.white} />

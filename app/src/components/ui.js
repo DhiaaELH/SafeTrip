@@ -145,7 +145,7 @@ const VARIANTS = () => ({
   light: { bg: '#FFFFFF', fg: '#4B1DB0' }, // on photos / colored backgrounds
 });
 
-export function Button({ title, sub, onPress, variant = 'primary', icon, loading, disabled, big, style, iconRight }) {
+export function Button({ title, sub, onPress, variant = 'primary', icon, loading, disabled, big, compact, style, iconRight }) {
   useTheme();
   const v = VARIANTS()[variant];
   const off = disabled || loading;
@@ -153,7 +153,7 @@ export function Button({ title, sub, onPress, variant = 'primary', icon, loading
   const content = loading ? (
     <ActivityIndicator color={v.fg} />
   ) : (
-    <Row gap={space.m} justify="center" style={{ flex: 1 }}>
+    <Row gap={compact ? space.s : space.m} justify="center" style={{ flex: 1 }}>
       {icon && <Icon name={icon} size={big ? 22 : 19} color={v.fg} />}
       <View style={{ flexShrink: 1, flex: sub ? 1 : undefined }}>
         <Txt bold color={v.fg} center={!sub}>
@@ -168,7 +168,7 @@ export function Button({ title, sub, onPress, variant = 'primary', icon, loading
       {iconRight && <Icon name={iconRight} size={19} color={v.fg} />}
     </Row>
   );
-  const base = { minHeight, borderRadius: radius.m, paddingHorizontal: space.xl, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' };
+  const base = { minHeight, borderRadius: radius.m, paddingHorizontal: compact ? space.m : space.xl, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' };
   return (
     <Pressable
       accessibilityRole="button"

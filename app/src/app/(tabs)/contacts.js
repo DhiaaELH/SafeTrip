@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Badge, Button, Card, Divider, Empty, Header, IconButton, ListItem, Row, Screen, Section, Segmented, Txt } from '../../components/ui';
 import GroupsList from '../../components/GroupsList';
@@ -7,6 +7,7 @@ import { del, post } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { colors, safetyColor, space, useTheme } from '../../lib/theme';
 import { useData } from '../../lib/useData';
+import { callNumber } from '../../lib/links';
 
 const STATUS_COLOR = { EN_ATTENTE: colors.orange, ACCEPTEE: colors.green, REFUSEE: colors.red, SANS_COMPTE: colors.blue };
 
@@ -76,7 +77,7 @@ export default function Contacts() {
                       onLongPress={() => remove(c)}
                       right={
                         <Row gap={0}>
-                          {c.phone ? <IconButton name="phone" color={colors.blue} onPress={() => Linking.openURL(`tel:${c.phone.replace(/[^+0-9]/g, '')}`)} label={t.call} /> : null}
+                          {c.phone ? <IconButton name="phone" color={colors.blue} onPress={() => callNumber(c.phone)} label={t.call} /> : null}
                           <IconButton name="trash-2" color={colors.textFaint} onPress={() => remove(c)} label={t.delete} />
                         </Row>
                       }

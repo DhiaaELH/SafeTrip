@@ -1,6 +1,6 @@
 // Android security settings applied each time the native project is generated
 // (npx expo prebuild / EAS build). Expo Go is not affected: it does not use this file.
-// Each point answers a finding of the MobSF report (docs/securite).
+// Each point answers a finding of the MobSF report.
 const { withAndroidManifest, withAppBuildGradle, withDangerousMod, withGradleProperties } = require('expo/config-plugins');
 const fs = require('node:fs');
 const path = require('node:path');

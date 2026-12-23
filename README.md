@@ -1,26 +1,32 @@
-# SafeTrip
+<p align="center"><img src="docs/images/banniere.webp" alt="SafeTrip : le mouvement reste libre, la sécurité reste présente. À droite, le suivi en direct sur le téléphone de la voyageuse et sur celui de sa mère." width="100%"></p>
 
-SafeTrip est une application mobile de sécurité personnelle pour les trajets de tous les jours, à pied, à vélo ou en voiture. On choisit une destination et les proches qui ont le droit de suivre le trajet. Si quelque chose sort de l'ordinaire, l'application demande « Êtes-vous en sécurité ? ». Sans réponse au bout de 60 secondes, les proches reçoivent une alerte avec la dernière position. À l'arrivée, le partage s'arrête.
+**SafeTrip** est une application mobile de sécurité personnelle pour les trajets de tous les jours, à pied, à vélo ou en voiture. On choisit une destination et les proches qui ont le droit de suivre le trajet. Si quelque chose sort de l'ordinaire, l'application pose une question avant d'alerter. À l'arrivée, le partage s'arrête.
 
-L'application fonctionne sur **Android**, dans **Expo Go** ou installée avec l'**APK**. Le serveur est déjà en ligne : pour essayer SafeTrip, il suffit d'installer l'application.
+<p align="center">
+  <a href="#essayer-lapplication">Essayer</a> &nbsp;·&nbsp;
+  <a href="#fonctionnalités">Fonctionnalités</a> &nbsp;·&nbsp;
+  <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
+  <a href="#installer-et-lancer-le-frontend">Frontend</a> &nbsp;·&nbsp;
+  <a href="#installer-et-lancer-le-backend">Backend</a> &nbsp;·&nbsp;
+  <a href="#tests">Tests</a> &nbsp;·&nbsp;
+  <a href="#sécurité">Sécurité</a>
+</p>
 
-- [Essayer l'application](#essayer-lapplication)
-- [Fonctionnalités](#fonctionnalités)
-- [Architecture](#architecture)
-- [Installer et lancer le frontend](#installer-et-lancer-le-frontend)
-- [Installer et lancer le backend](#installer-et-lancer-le-backend)
-- [Tests](#tests)
-- [Sécurité](#sécurité)
-- [Vidéos et présentations](#vidéos-et-présentations)
+## Une alerte, vue des deux côtés
+
+Amira s'écarte de son itinéraire. Son téléphone lui demande si elle est en sécurité. Sans réponse au bout de 60 secondes, le serveur prévient Sana, sa mère, avec la dernière position.
+
+<p align="center"><img src="docs/images/alerte.gif" alt="Animation : à gauche le téléphone d'Amira, à droite celui de Sana. Amira quitte l'itinéraire, le compte à rebours s'écoule, puis l'alerte arrive chez Sana." width="100%"></p>
+
+<p align="center"><sub>Vrais écrans de l'application, deux comptes reliés au même serveur. Trajet et compte à rebours accélérés.</sub></p>
 
 ## Essayer l'application
 
-**Avec l'APK** (Android 10 ou plus récent)
+Le serveur est déjà en ligne : il suffit d'installer l'application.
 
-1. Téléchargez `SafeTrip.apk` depuis la page [Releases](https://github.com/DhiaaELH/SafeTrip/releases/latest).
-2. Ouvrez le fichier sur le téléphone, puis autorisez l'installation depuis cette source.
+**Avec l'APK** (Android 10 ou plus récent). Copiez `SafeTrip.apk`, fourni avec les livrables du projet, sur le téléphone. Ouvrez-le et autorisez l'installation. On peut aussi [le créer](#créer-lapk) à partir du code.
 
-**Avec Expo Go** : suivez [Installer et lancer le frontend](#installer-et-lancer-le-frontend). L'APK et Expo Go peuvent rester ensemble sur le même téléphone.
+**Avec Expo Go.** Suivez [Installer et lancer le frontend](#installer-et-lancer-le-frontend). L'APK et Expo Go peuvent rester ensemble sur le même téléphone.
 
 **Comptes de démonstration.** Sur l'écran de connexion, le bouton *Scénarios de test* remplit les identifiants. Le mot de passe est `SafeTrip2026` pour tous.
 
@@ -30,52 +36,58 @@ L'application fonctionne sur **Android**, dans **Expo Go** ou installée avec l'
 | `sana@safetrip.test` | Mère d'Amira, suit ses trajets. À ouvrir sur un deuxième téléphone |
 | `yassine@safetrip.test` | Voyageur piloté par les scénarios de test |
 
-L'espace **Urgence** s'ouvre sans compte.
-
 ## Fonctionnalités
 
-**Trajets et suivi**
-- Trajet vers une adresse, un favori ou un point sur la carte, avec itinéraire, distance et heure d'arrivée.
-- Minuterie sans destination, et trajet de groupe où chacun voit qui est arrivé.
-- Suivi en direct par les contacts qui ont accepté l'invitation, dans l'application ou par un lien web.
+### Trajets et suivi
 
-**Détection et alertes**
+<p align="center"><img src="docs/images/trajet.webp" alt="Quatre écrans : l'accueil, le réglage du trajet, le suivi en direct, et la vue du proche." width="100%"></p>
+
+- Trajet vers une adresse, un favori ou un point sur la carte, avec itinéraire, distance et heure d'arrivée.
+- Suivi en direct par les contacts qui ont accepté l'invitation, dans l'application ou par un lien web.
+- Minuterie sans destination, et trajet de groupe où chacun voit qui est arrivé.
+- Hors connexion, les positions sont gardées jusqu'à une heure, puis envoyées dans l'ordre.
+
+### Détection et alertes
+
 - Détour, arrêt prolongé, retard, vitesse anormale et choc.
-- Question « Êtes-vous en sécurité ? » avant toute alerte : 60 secondes, ou 30 après un choc.
+- « Êtes-vous en sécurité ? » avant toute alerte : 60 secondes pour répondre, 30 après un choc.
 - Bouton SOS, avec 5 secondes pour annuler. Appel de la police en une touche.
 - Code « Tout va bien », et code de contrainte : l'écran redevient normal, mais les proches restent alertés.
 
-**Urgence, même sans compte et sans internet**
-- 13 fiches de premiers secours illustrées, et un coach de massage cardiaque à 110 compressions par minute.
+### Urgence, même sans compte
+
+<p align="center"><img src="docs/images/urgence.webp" alt="Quatre écrans : le bouton Urgence de la page de connexion, les fiches de premiers secours, une étape illustrée, et le coach de massage cardiaque." width="100%"></p>
+
+- 13 fiches de premiers secours illustrées, et un coach de massage cardiaque à 110 compressions par minute, sans internet.
 - Numéros d'urgence tunisiens, fiche médicale, constat d'accident en PDF.
 - Hôpitaux, pharmacies et postes de police à proximité (avec internet).
 
-**Application**
-- Français, arabe (de droite à gauche) et anglais. Mode sombre et mode clair.
-- Hors connexion, les positions sont gardées jusqu'à une heure, puis envoyées dans l'ordre.
+### Une application pour tous
 
-**À valider ou à venir.** La commande vocale, le SOS par le bouton volume et le suivi en arrière-plan demandent l'APK et restent à valider sur plusieurs téléphones ([DEV_BUILD_FEATURES.md](DEV_BUILD_FEATURES.md)). Les notifications quand l'application est fermée ne sont pas encore développées.
+<p align="center"><img src="docs/images/application.webp" alt="Quatre écrans : le bouclier de protection, l'application en arabe, le mode clair, et l'historique d'un trajet." width="100%"></p>
+
+- Français, arabe (de droite à gauche) et anglais. Mode sombre et mode clair.
+- Un bouclier qui passe du bois à l'acier, puis au soleil, quand le compte est mieux protégé.
+- Un historique de chaque trajet, avec ses vérifications, ses alertes et un journal à partager.
+
+### Feuille de route
+
+| État | Fonctions |
+|---|---|
+| Développé pour l'APK, en cours de validation | Commande vocale, SOS par le bouton volume, suivi en arrière-plan ([détails](DEV_BUILD_FEATURES.md)) |
+| Prochaine étape | Notifications quand l'application est fermée, réglage des seuils sur le terrain, Play Store et iPhone |
 
 ## Architecture
 
-```
-Application (React Native, Expo)
-      │  HTTPS, JSON
-      ├──────────────► Relais Cloudflare ──┐   pour les réseaux qui bloquent le serveur
-      └── en secours ──────────────────────┤
-                                           ▼
-                        Caddy ► Node.js + Express ► SQLite
-                                           │
-                 OpenStreetMap, Nominatim, OSRM, Overpass, Open-Meteo
-```
+<p align="center"><img src="docs/images/architecture.webp" alt="Schéma : l'application passe par un relais Cloudflare ou directement par Caddy, puis Express, SQLite et les fichiers. Le serveur interroge OpenStreetMap, Nominatim, OSRM, Overpass et Open-Meteo." width="100%"></p>
 
-| Dossier | Contenu |
-|---|---|
-| `app/` | Frontend : écrans (`src/app`), composants (`src/components`), logique (`src/lib`) |
-| `server/` | Backend : API REST (62 points d'accès), règles métier, base SQLite (17 tables) |
-| `relay/` | Relais Cloudflare Worker |
+Le téléphone détecte les anomalies, car c'est lui qui a le GPS. Le serveur décide des alertes, car il reste allumé même si le téléphone s'éteint. L'application passe par un relais Cloudflare, utile sur les réseaux qui bloquent l'adresse du serveur, et s'y connecte directement si le relais tombe.
 
-Le téléphone détecte les anomalies, car c'est lui qui a le GPS. Le serveur décide des alertes, car il reste allumé même si le téléphone s'éteint.
+| Dossier | Contenu | Technologies |
+|---|---|---|
+| [`app/`](app) | Frontend : écrans (`src/app`), composants (`src/components`), logique (`src/lib`) | React Native, Expo, Expo Router, Leaflet |
+| [`server/`](server) | Backend : API REST (62 points d'accès), règles métier, base de 17 tables | Node.js, Express, SQLite |
+| [`relay/`](relay) | Relais entre l'application et le serveur | Cloudflare Workers |
 
 ## Installer et lancer le frontend
 
@@ -166,21 +178,13 @@ Les tests du serveur démarrent un vrai serveur sur une base temporaire.
 
 ## Sécurité
 
-L'APK a été analysé avec MobSF, avant et après correction. Le rapport détaille chaque vulnérabilité et la solution choisie : [docs/securite](docs/securite).
-
-- Mots de passe hachés avec scrypt. Seule l'empreinte des jetons de session est gardée dans la base.
-- HTTPS obligatoire dans l'APK, jeton de session chiffré sur le téléphone.
-- Un contact ne voit un trajet que s'il a accepté l'invitation, et seulement pendant ce trajet.
-
-## Vidéos et présentations
-
-| Vidéo | Regarder | Diapositives |
-|---|---|---|
-| 1. Vision, conception et business | [Vidéo 1](https://github.com/DhiaaELH/SafeTrip/releases/latest/download/SafeTrip_Video_1.mp4) | [PowerPoint](docs/presentations/SafeTrip_Presentation_1_Vision.pptx) |
-| 2. Démonstration technique et exécution | [Vidéo 2](https://github.com/DhiaaELH/SafeTrip/releases/latest/download/SafeTrip_Video_2.mp4) | [PowerPoint](docs/presentations/SafeTrip_Presentation_2_Demonstration.pptx) |
+- **Consentement.** Un contact ne voit un trajet que s'il a accepté l'invitation, et seulement pendant ce trajet.
+- **Comptes.** Mots de passe hachés avec scrypt. La base ne garde que l'empreinte des jetons de session, qui expirent au bout de 90 jours.
+- **Application.** HTTPS obligatoire dans l'APK, jeton de session chiffré sur le téléphone, aucun composant ouvert aux autres applications.
+- **Analyse MobSF.** Les quatre vulnérabilités élevées relevées par l'outil ont été corrigées : clé de signature, certificat, version minimale d'Android et mode de chiffrement d'une bibliothèque.
 
 ## Équipe
 
-Dhia Elhak Fkiri, Elaa Affes, Mohamed Oussema Chihi, Rana Ben Salem.
+Dhia Elhak Fkiri, Elaa Affes, Mohamed Oussema Chihi et Rana Ben Salem.
 
-Carte : © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright).
+<sub>Carte : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</sub>

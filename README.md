@@ -2,6 +2,8 @@
 
 **SafeTrip** est une application mobile de sécurité personnelle pour les trajets de tous les jours, à pied, à vélo ou en voiture. On choisit une destination et les proches qui ont le droit de suivre le trajet. Si quelque chose sort de l'ordinaire, l'application pose une question avant d'alerter. À l'arrivée, le partage s'arrête.
 
+<p align="center"><b><a href="https://github.com/DhiaaELH/SafeTrip/releases/latest/download/SafeTrip.apk">Télécharger l'APK</a></b> &nbsp;ou&nbsp; <b><a href="#essayer-lapplication">ouvrir dans Expo Go</a></b></p>
+
 <p align="center">
   <a href="#essayer-lapplication">Essayer</a> &nbsp;·&nbsp;
   <a href="#fonctionnalités">Fonctionnalités</a> &nbsp;·&nbsp;
@@ -22,11 +24,16 @@ Amira s'écarte de son itinéraire. Son téléphone lui demande si elle est en s
 
 ## Essayer l'application
 
-Le serveur est déjà en ligne : il suffit d'installer l'application.
+Le serveur est déjà en ligne : il suffit d'ouvrir l'application, d'une façon ou de l'autre.
 
-**Avec l'APK** (Android 10 ou plus récent). Copiez `SafeTrip.apk`, fourni avec les livrables du projet, sur le téléphone. Ouvrez-le et autorisez l'installation. On peut aussi [le créer](#créer-lapk) à partir du code.
+<p align="center"><img src="docs/images/essayer.webp" alt="Deux QR codes : à gauche pour télécharger l'APK, à droite pour ouvrir l'application dans Expo Go." width="100%"></p>
 
-**Avec Expo Go.** Suivez [Installer et lancer le frontend](#installer-et-lancer-le-frontend). L'APK et Expo Go peuvent rester ensemble sur le même téléphone.
+| | Installer l'APK | Ouvrir dans Expo Go |
+|---|---|---|
+| **1** | [Téléchargez `SafeTrip.apk`](https://github.com/DhiaaELH/SafeTrip/releases/latest/download/SafeTrip.apk), ou scannez le premier QR code | Installez [Expo Go](https://play.google.com/store/apps/details?id=host.exp.exponent) |
+| **2** | Ouvrez le fichier et autorisez l'installation | Touchez *Scan QR code*, puis scannez le second QR code |
+
+Les deux peuvent rester ensemble sur le même téléphone. Toutes les versions sont dans [Releases](https://github.com/DhiaaELH/SafeTrip/releases). On peut aussi [lancer le projet](#installer-et-lancer-le-frontend) ou [créer l'APK](#créer-lapk) à partir du code.
 
 **Comptes de démonstration.** Sur l'écran de connexion, le bouton *Scénarios de test* remplit les identifiants. Le mot de passe est `SafeTrip2026` pour tous.
 
